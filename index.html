@@ -1,0 +1,3177 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HackMatch — D.Y. Patil University, Ambi Campus Hackathon Team Matching</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            campus: {
+              bg: '#060a14',
+              card: '#0c1324',
+              elevated: '#121c34',
+              border: '#1e2d4f',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Night Mode Only — Futuristic 3D Dark Glassmorphism */
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background-color: #060a14;
+      color: #f8fafc;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(59, 130, 246, 0.16), transparent 36%),
+        radial-gradient(circle at 88% 18%, rgba(16, 185, 129, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 92%, rgba(245, 158, 11, 0.09), transparent 44%);
+    }
+
+    #bg3dCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.72;
+    }
+
+    .subtle-grid {
+      background-size: 36px 36px;
+      background-image:
+        linear-gradient(to right, rgba(30, 45, 79, 0.26) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(30, 45, 79, 0.26) 1px, transparent 1px);
+    }
+
+    .perspective-stage {
+      perspective: 1200px;
+    }
+
+    .card-3d,
+    .depth-card {
+      transform-style: preserve-3d;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease, border-color 0.24s ease;
+    }
+
+    .card-3d:hover,
+    .depth-card:hover {
+      box-shadow: 0 24px 48px -16px rgba(37, 99, 235, 0.32), 0 0 24px rgba(16, 185, 129, 0.14);
+      border-color: rgba(59, 130, 246, 0.55);
+    }
+
+    .card-3d-inner {
+      transform: translateZ(14px);
+    }
+
+    .glass-panel,
+    .glass-surface {
+      background: rgba(12, 19, 36, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(59, 130, 246, 0.22);
+      box-shadow: 0 18px 40px -18px rgba(2, 6, 23, 0.85), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .btn-3d {
+      box-shadow: 0 6px 18px -6px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    }
+
+    .btn-3d:hover:not(:disabled) {
+      transform: translateY(-1.5px);
+      box-shadow: 0 10px 24px -6px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(0.5px);
+    }
+
+    @keyframes modalPop {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .animate-pop {
+      animation: modalPop 0.24s ease-out forwards;
+    }
+
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #060a14; }
+    ::-webkit-scrollbar-thumb { background: #263659; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+  </style>
+</head>
+<body class="min-h-screen font-sans antialiased subtle-grid text-slate-100 selection:bg-blue-600 selection:text-white relative">
+
+  <!-- Interactive Three.js 3D Night Backdrop -->
+  <canvas id="bg3dCanvas"></canvas>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Bar (Night Mode Only) -->
+  <header class="sticky top-0 z-40 glass-surface border-b border-blue-500/20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Logo -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchView('events')">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 via-emerald-500 to-amber-400 p-[2px] shadow-lg shadow-blue-600/25">
+          <div class="w-full h-full bg-campus-bg rounded-[10px] flex items-center justify-center">
+            <svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-blue-400 via-emerald-400 to-amber-300 bg-clip-text text-transparent">
+              HackMatch
+            </span>
+            <span class="hidden sm:inline-block text-[10px] font-mono font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+              DYPU AMBI
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">D.Y. Patil University — Ambi Campus • Fair FIFO Hackathon Matching</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-900/85 p-1 rounded-xl border border-slate-700/60">
+        <button onclick="switchView('events')" id="nav-events" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold transition-all bg-blue-600 text-white shadow">
+          Active Hackathons
+        </button>
+        <button onclick="switchView('lookup')" id="nav-lookup" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition-all flex items-center gap-1.5">
+          My Queue &amp; Team Status
+          <span id="recentLookupBadge" class="hidden px-1.5 py-0.2 text-xs font-mono rounded-full bg-emerald-500/20 text-emerald-400"></span>
+        </button>
+      </nav>
+
+      <!-- Right Controls: Student Account Auth (No Theme Toggle) -->
+      <div class="flex items-center gap-2">
+        <button onclick="openAuthModal('login')" id="headerAuthBtn" class="btn-3d px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all flex items-center gap-1.5 bg-blue-600/20 border-blue-500/40 text-blue-300 hover:bg-blue-600/30">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span id="headerAuthLabel">Sign Up / Login</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Navigation Bar -->
+    <div class="flex md:hidden border-t border-slate-800/70 px-3 py-2 justify-around bg-slate-950/90 text-xs">
+      <button onclick="switchView('events')" class="mobile-nav-btn font-bold text-blue-400" data-view="events">Hackathons</button>
+      <button onclick="switchView('lookup')" class="mobile-nav-btn font-bold text-slate-400" data-view="lookup">My Status<span id="mobileLookupCount" class="hidden font-mono text-emerald-400 ml-1"></span></button>
+      <button onclick="openAuthModal('login')" id="mobileAuthBtn" class="mobile-nav-btn font-bold text-emerald-400">Account</button>
+    </div>
+  </header>
+
+  <!-- Persistent Returning Student Session Banner -->
+  <div id="returningStudentBanner" class="hidden relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+    <div class="glass-surface rounded-2xl px-4 py-3 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span class="text-slate-300">Signed in as <strong id="bannerStudentName" class="text-white"></strong></span>
+        <span class="font-mono text-amber-300" id="bannerStudentId"></span>
+        <span class="text-slate-400" id="bannerStudentMeta"></span>
+      </div>
+      <div class="flex items-center gap-3">
+        <button onclick="lookupCurrentUserStatus()" class="font-bold text-emerald-400 hover:underline">
+          View My Live Status →
+        </button>
+        <button onclick="logoutStudentAccount()" class="text-slate-400 hover:text-rose-400 font-semibold">
+          Sign Out
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content Container -->
+  <main class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-7">
+
+    <!-- Campus Hero Section -->
+    <section class="mb-8 perspective-stage">
+      <div class="depth-card glass-surface rounded-3xl p-6 sm:p-8 relative overflow-hidden" onmousemove="handleCardTilt(event, this)" onmouseleave="resetCardTilt(this)">
+        <div class="absolute -right-24 -top-24 w-80 h-80 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -left-24 -bottom-24 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <div class="grid lg:grid-cols-12 gap-7 items-center relative z-10 card-3d-inner">
+          <div class="lg:col-span-7 space-y-3.5">
+            <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[11px] font-mono">
+              <span>D.Y. PATIL UNIVERSITY — AMBI CAMPUS</span>
+              <span>•</span>
+              <span>PRIVATE FIFO WAITING LIST</span>
+              <span>•</span>
+              <span>VACANCY QUEUE</span>
+            </div>
+            <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight text-white">
+              Joining a Hackathon Solo? Enter the <span class="bg-gradient-to-r from-blue-400 via-emerald-400 to-amber-300 bg-clip-text text-transparent">Fair DYPU Ambi Squad Queue.</span>
+            </h1>
+            <p class="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
+              No public waiting-list identities and no random team reshuffling. Your waiting position stays strictly private while you wait. Once matched into a confirmed squad (respecting team size &amp; minimum female quota), full teammate details unlock—and any future team vacancy is filled strictly in FIFO order from the waiting list.
+            </p>
+            <div class="flex flex-wrap gap-3 pt-1">
+              <button onclick="scrollToEvents()" class="btn-3d px-5 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-bold text-sm transition">
+                Join Active Hackathon ↓
+              </button>
+              <button onclick="openAuthModal('signup')" class="px-5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-blue-300 border border-blue-500/35 font-semibold text-sm transition">
+                Save Student Profile
+              </button>
+              <button onclick="switchView('lookup')" class="px-5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/35 font-semibold text-sm transition">
+                My Queue &amp; Team Status
+              </button>
+            </div>
+          </div>
+
+          <div class="lg:col-span-5">
+            <div class="rounded-2xl bg-slate-950/90 border border-slate-800 p-5 space-y-3 shadow-inner">
+              <div class="flex items-center justify-between text-xs font-mono">
+                <span class="text-emerald-400 font-bold">FAIR QUEUE &amp; VACANCY RULES</span>
+                <span class="text-slate-500">FIFO ENGINE</span>
+              </div>
+              <div class="space-y-2.5 text-xs text-slate-300">
+                <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800/80">
+                  <strong class="text-white">1. Private Waiting List:</strong> Your waiting position (<span class="font-mono text-amber-300">#1, #2...</span>) is private and can be cancelled anytime before matching.
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800/80">
+                  <strong class="text-amber-300">2. Safe Team Leave Rules:</strong> Leave directly if <span class="font-mono text-white">&gt; 24h</span> remain before start; within <span class="font-mono text-white">≤ 24h</span>, remaining teammates vote by strict majority.
+                </div>
+                <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800/80">
+                  <strong class="text-emerald-400">3. Vacancy Queue Priority:</strong> Existing teammates stay together; vacancies fill in creation order from the earliest eligible waiting student.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: ACTIVE COLLEGE HACKATHONS -->
+    <div id="view-events" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">Active DYPU Ambi Hackathons</h2>
+          <p class="text-xs sm:text-sm text-slate-400">Select an open hackathon to enter the private waiting list.</p>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="setFilter('ALL')" data-filter="ALL" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-blue-600 text-white transition">
+            All
+          </button>
+          <button type="button" onclick="setFilter('OPEN')" data-filter="OPEN" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
+            Open
+          </button>
+          <button type="button" onclick="setFilter('STARTED')" data-filter="STARTED" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-800 hover:border-slate-600 transition">
+            Started / Closed
+          </button>
+        </div>
+      </div>
+
+      <div id="hackathonsGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+    <!-- VIEW 2: CHECK MY TEAM / STATUS PORTAL -->
+    <div id="view-lookup" class="hidden space-y-6">
+      <div class="glass-surface rounded-3xl p-6 sm:p-8 border border-blue-500/30">
+        <h2 class="text-xl sm:text-2xl font-extrabold text-white">My Waiting Position &amp; Team Dashboard</h2>
+        <p class="text-xs sm:text-sm text-slate-400 mt-1">
+          Enter your <strong class="text-amber-300 font-mono">College PRN / ID Number</strong> to check your private waiting position, cancel your waiting registration, view confirmed teammates, or manage team leave / votes.
+        </p>
+
+        <form onsubmit="handleLookupSubmit(event)" class="mt-5 flex flex-col sm:flex-row gap-3">
+          <input
+            type="text"
+            id="lookupCollegeIdInput"
+            required
+            placeholder="Enter your College PRN / ID Number"
+            class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-sm font-mono uppercase text-amber-300 focus:outline-none focus:border-blue-500"
+          />
+          <button type="submit" class="btn-3d px-6 py-3 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-bold text-sm transition">
+            Check My Status
+          </button>
+        </form>
+      </div>
+
+      <div id="lookupResultsArea" class="space-y-5">
+        <div class="glass-surface rounded-3xl p-8 text-center text-slate-400 text-sm">
+          Enter your College PRN / ID Number above to view your private waiting position or confirmed squad.
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 3: ORGANIZER CONTROL PANEL (HIDDEN TRIGGER ONLY) -->
+    <div id="view-admin" class="hidden space-y-6">
+      <div class="glass-surface rounded-3xl p-6 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-mono font-bold mb-1">
+            ORGANIZER MODE ACTIVE
+          </span>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white">DYPU Ambi Hackathon Organizer Panel</h2>
+          <p class="text-xs text-slate-400">Create/edit hackathons, inspect private waiting queues, vacancy queues, formed teams, and export rosters.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button type="button" onclick="lockFounderAdmin()" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/40 text-xs font-bold transition">
+            Lock &amp; Exit Panel
+          </button>
+        </div>
+      </div>
+
+      <!-- Create New Hackathon Form -->
+      <div class="glass-surface rounded-3xl p-6 sm:p-7 border border-blue-500/30">
+        <h3 class="text-lg font-bold text-white mb-1">Create New DYPU Ambi Hackathon</h3>
+        <p class="text-xs text-slate-400 mb-5">Configure team size, minimum female requirement, start timestamp (controls 24h team-leave voting rule), and eligibility.</p>
+
+        <form onsubmit="handleAdminCreateHackathon(event)" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Hackathon Name</label>
+            <input type="text" id="adminHackTitle" required placeholder="e.g., HackMatch Ambi Sprint 2026" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Organizer / Department</label>
+            <input type="text" id="adminHackTagline" required value="School of Engineering & Tech, DYPU Ambi" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Participants in a Team (N)</label>
+            <input type="number" id="adminHackSize" min="2" max="8" value="6" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Minimum Female Participants (G)</label>
+            <input type="number" id="adminHackGirls" min="0" max="6" value="1" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-amber-300 focus:outline-none focus:border-amber-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Initial Status</label>
+            <select id="adminHackStatus" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="OPEN">Open for Registration</option>
+              <option value="STARTED">Started (Closed)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Hackathon Start Date &amp; Time</label>
+            <input type="datetime-local" id="adminHackStartIso" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-emerald-300 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Campus Venue</label>
+            <input type="text" id="adminHackVenue" required value="Main Auditorium, DYPU Ambi Campus" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Allowed Branch / Eligibility</label>
+            <select id="adminHackAllowedBranch" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="ALL">All DYPU Ambi Programs &amp; Branches</option>
+              <option value="B.Tech CSE">B.Tech CSE (All Specializations)</option>
+              <option value="B.Tech">All B.Tech Engineering Branches</option>
+              <option value="BCA / MCA">BCA / MCA Only</option>
+            </select>
+          </div>
+
+          <div class="lg:col-span-3">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Eligibility Description</label>
+            <input type="text" id="adminHackEligibility" required value="Open to D.Y. Patil University — Ambi Campus students with valid PRN / College ID" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div class="lg:col-span-3 flex justify-end">
+            <button type="submit" class="btn-3d w-full sm:w-auto py-2.5 px-6 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-bold text-sm transition">
+              + Publish Hackathon
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Master Hackathon, Vacancy Queue & Student Tables -->
+      <div id="adminHackathonsList" class="space-y-6">
+        <!-- Populated by JS -->
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Subtle Bottom Footer (NO "Founder Access" text — only a discreet dot trigger) -->
+  <footer class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-8 border-t border-slate-800/60 mt-10 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-500">
+    <span>HackMatch • D.Y. Patil University — Ambi Campus • Fair Queue &amp; Squad Matching</span>
+    <div class="flex items-center gap-3">
+      <span>Founded by <strong class="text-slate-300 font-semibold">Aniket Chakraborty</strong></span>
+      <button
+        type="button"
+        onclick="handleAdminNavClick()"
+        aria-label="System status dot"
+        class="w-3 h-3 rounded-full bg-slate-800/70 hover:bg-blue-500/40 transition-colors cursor-default border-0 p-0 focus:outline-none"
+      ></button>
+    </div>
+  </footer>
+
+  <!-- ==================== MODAL 0: STUDENT SIGN UP / LOGIN ACCOUNT MODAL ==================== -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="glass-surface rounded-3xl max-w-lg w-full p-6 sm:p-7 border border-blue-500/40 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('authModal')" class="absolute top-5 right-5 text-slate-400 hover:text-white p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="flex gap-2 p-1 rounded-xl bg-slate-950 border border-slate-800 mb-5 mr-7">
+        <button type="button" id="authTabSignup" onclick="switchAuthTab('signup')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-blue-600 text-white transition">
+          Save Student Profile
+        </button>
+        <button type="button" id="authTabLogin" onclick="switchAuthTab('login')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+          Restore Session
+        </button>
+      </div>
+
+      <!-- Sign Up Form -->
+      <form id="studentSignupForm" onsubmit="handleStudentSignupSubmit(event)" class="space-y-3">
+        <p class="text-xs text-slate-400 mb-2">
+          Save your D.Y. Patil University — Ambi Campus profile so your waiting position and team status stay remembered across sessions.
+        </p>
+
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Full Name</label>
+          <input type="text" id="authFullName" required placeholder="Enter your full name" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Gender</label>
+            <select id="authGender" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Academic Year</label>
+            <select id="authYear" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="1st Year">1st Year</option>
+              <option value="2nd Year">2nd Year</option>
+              <option value="3rd Year">3rd Year</option>
+              <option value="4th Year">4th Year</option>
+              <option value="Postgrad">Postgrad</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Program / Course</label>
+            <select id="authProgram" onchange="updateSpecializationDropdown('authProgram', 'authBranch')" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="B.Tech CSE">B.Tech CSE</option>
+              <option value="B.Tech Engineering">B.Tech Engineering</option>
+              <option value="BCA">BCA</option>
+              <option value="MCA">MCA</option>
+              <option value="BBA / MBA">BBA / MBA</option>
+              <option value="B.Des / B.Pharm">B.Des / B.Pharm</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Branch / Specialization</label>
+            <select id="authBranch" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Phone Number</label>
+            <input type="tel" id="authPhone" required placeholder="10-digit mobile number" oninput="syncAuthWhatsAppIfChecked()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">WhatsApp Number</label>
+              <label class="inline-flex items-center gap-1 text-[10px] text-emerald-400 cursor-pointer select-none">
+                <input type="checkbox" id="authSameAsPhone" checked onchange="toggleAuthSameAsPhone()" class="rounded border-slate-600 bg-slate-900 text-emerald-500" />
+                <span>Same</span>
+              </label>
+            </div>
+            <input type="tel" id="authWhatsApp" required placeholder="WhatsApp number" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">College PRN Number *</label>
+            <input type="text" id="authCollegeId" required placeholder="Enter unique PRN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono uppercase text-amber-300 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">ID Card Roll No (Optional)</label>
+            <input type="text" id="authRollNo" placeholder="Optional ID card no." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono uppercase text-slate-200 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-bold text-sm transition mt-1">
+          Save Profile &amp; Continue
+        </button>
+      </form>
+
+      <!-- Login Form -->
+      <form id="studentLoginForm" onsubmit="handleStudentLoginSubmit(event)" class="hidden space-y-4">
+        <p class="text-xs text-slate-400">
+          Enter your <strong class="text-white">College PRN Number</strong> to restore your saved profile and check your waiting position or confirmed squad.
+        </p>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">College PRN Number</label>
+          <input type="text" id="loginCollegeId" required placeholder="Enter your PRN number" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-amber-300 focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Phone Number (Optional)</label>
+          <input type="tel" id="loginPhone" placeholder="Enter mobile number" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+        </div>
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm transition">
+          Restore Session &amp; View Status
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1: CAMPUS STUDENT REGISTRATION FORM ==================== -->
+  <div id="registerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="glass-surface rounded-3xl max-w-lg w-full p-6 sm:p-7 border border-blue-500/40 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('registerModal')" class="absolute top-5 right-5 text-slate-400 hover:text-white p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="mb-4 pr-6">
+        <span class="inline-block px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-300 text-[10px] font-mono mb-1.5">D.Y. PATIL UNIVERSITY — AMBI CAMPUS</span>
+        <h3 id="regHackTitle" class="text-lg sm:text-xl font-bold text-white leading-snug">Join Hackathon Queue</h3>
+        <p id="regHackMeta" class="text-xs text-slate-400 mt-1 font-mono">Team Size: 6 • Min Girls Required: 1</p>
+      </div>
+
+      <form id="studentRegisterForm" onsubmit="handleStudentRegisterSubmit(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Full Name</label>
+          <input type="text" id="regFullName" required placeholder="Enter your full name" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Gender (Quota Rule)</label>
+            <select id="regGender" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Academic Year</label>
+            <select id="regYear" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="1st Year">1st Year</option>
+              <option value="2nd Year">2nd Year</option>
+              <option value="3rd Year">3rd Year</option>
+              <option value="4th Year">4th Year</option>
+              <option value="Postgrad">Postgrad</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Program / Course</label>
+            <select id="regProgram" onchange="updateSpecializationDropdown('regProgram', 'regBranch')" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <option value="B.Tech CSE">B.Tech CSE</option>
+              <option value="B.Tech Engineering">B.Tech Engineering</option>
+              <option value="BCA">BCA</option>
+              <option value="MCA">MCA</option>
+              <option value="BBA / MBA">BBA / MBA</option>
+              <option value="B.Des / B.Pharm">B.Des / B.Pharm</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Branch / Specialization</label>
+            <select id="regBranch" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">Phone Number</label>
+            <input type="tel" id="regPhone" required placeholder="10-digit mobile number" oninput="syncWhatsAppIfChecked()" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-blue-500" />
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300">WhatsApp Number</label>
+              <label class="inline-flex items-center gap-1 text-[11px] text-emerald-400 cursor-pointer select-none">
+                <input type="checkbox" id="sameAsPhoneCheck" checked onchange="toggleSameAsPhone()" class="rounded border-slate-600 bg-slate-900 text-emerald-500 focus:ring-0" />
+                <span>Same as Phone</span>
+              </label>
+            </div>
+            <input type="tel" id="regWhatsApp" required placeholder="WhatsApp number" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1">College PRN Number *</label>
+            <input type="text" id="regCollegeId" required placeholder="Enter unique PRN" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-amber-300 focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">ID Card Roll No (Optional)</label>
+            <input type="text" id="regRollNo" placeholder="Optional ID card no." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-mono uppercase text-slate-200 focus:outline-none focus:border-blue-500" />
+          </div>
+        </div>
+
+        <p class="text-[11px] text-slate-400">
+          Your waiting position is private. Teammate names, phone numbers &amp; WhatsApp unlock only after your team is confirmed (PRN/ID remains private to you and the organizer).
+        </p>
+
+        <button type="submit" class="btn-3d w-full py-3 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white font-bold text-sm transition mt-2">
+          Join Private Waiting List
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: INSTANT REGISTRATION RECEIPT CARD ==================== -->
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="glass-surface rounded-3xl max-w-lg w-full p-6 sm:p-7 border border-emerald-500/45 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('receiptModal')" class="absolute top-5 right-5 text-slate-400 hover:text-white p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div id="receiptContent">
+        <!-- Populated dynamically upon submission -->
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: ORGANIZER AUTH MODAL ==================== -->
+  <div id="adminPinModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-surface rounded-3xl max-w-sm w-full p-6 border border-amber-500/40 shadow-2xl relative animate-pop text-center">
+      <button onclick="closeModal('adminPinModal')" class="absolute top-5 right-5 text-slate-400 hover:text-white p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-400 flex items-center justify-center mx-auto mb-3">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+      </div>
+
+      <h3 class="text-lg font-bold text-white">Organizer Verification</h3>
+      <p id="adminAuthSubtitle" class="text-xs text-slate-400 mt-1">Step 1 of 2: Enter your secret passcode.</p>
+
+      <!-- Step 1: Passcode Verification -->
+      <form id="adminStep1Form" onsubmit="handleAdminPinSubmit(event)" class="mt-4 space-y-3">
+        <input type="password" id="adminPinInput" maxlength="12" required placeholder="••••••" class="w-full text-center tracking-[0.5em] font-mono text-lg bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-amber-300 focus:outline-none focus:border-amber-500" />
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-sm transition">
+          Verify Passcode →
+        </button>
+      </form>
+
+      <!-- Step 2: Organizer Name Verification (Shown only after valid passcode) -->
+      <form id="adminStep2Form" onsubmit="handleAdminNameSubmit(event)" class="hidden mt-4 space-y-3">
+        <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-[11px] font-mono text-emerald-300">
+          ✓ Passcode Verified
+        </div>
+        <input type="text" id="adminNameInput" maxlength="32" required placeholder="Enter organizer name" class="w-full text-center font-mono text-base bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-amber-300 focus:outline-none focus:border-amber-500" />
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition">
+          Verify Name &amp; Unlock Panel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: CUSTOM CONFIRMATION DIALOG (NO window.confirm) ==================== -->
+  <div id="confirmActionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="glass-surface rounded-3xl max-w-md w-full p-6 border border-rose-500/45 shadow-2xl relative animate-pop">
+      <h3 id="confirmModalTitle" class="text-lg font-extrabold text-white">Confirm Action</h3>
+      <p id="confirmModalMessage" class="text-xs sm:text-sm text-slate-300 mt-2 leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-3 mt-6">
+        <button type="button" onclick="closeModal('confirmActionModal')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+          Keep Current Status
+        </button>
+        <button type="button" id="confirmModalYesBtn" class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 5: EDIT HACKATHON MODAL ==================== -->
+  <div id="editHackathonModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="glass-surface rounded-3xl max-w-md w-full p-6 border border-blue-500/40 shadow-2xl relative my-auto animate-pop">
+      <button onclick="closeModal('editHackathonModal')" class="absolute top-5 right-5 text-slate-400 hover:text-white p-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <h3 class="text-lg font-bold text-white mb-1">Edit Hackathon Settings</h3>
+      <p class="text-xs text-slate-400 mb-4">Adjust team size, minimum female quota, start timestamp, or eligibility.</p>
+      <form onsubmit="handleSaveEditHackathon(event)" class="space-y-3">
+        <input type="hidden" id="editHackId" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Hackathon Title</label>
+          <input type="text" id="editHackTitle" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Organizer / Tagline</label>
+          <input type="text" id="editHackTagline" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Team Size (N)</label>
+            <input type="number" id="editHackSize" min="2" max="8" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono text-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Min Girls Required (G)</label>
+            <input type="number" id="editHackGirls" min="0" max="6" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono text-amber-300" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Start Date &amp; Time</label>
+          <input type="datetime-local" id="editHackStartIso" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm font-mono text-emerald-300" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Venue</label>
+          <input type="text" id="editHackVenue" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Allowed Program Filter</label>
+          <select id="editHackAllowedBranch" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white">
+            <option value="ALL">All DYPU Ambi Programs &amp; Branches</option>
+            <option value="B.Tech CSE">B.Tech CSE (All Specializations)</option>
+            <option value="B.Tech">All B.Tech Engineering Branches</option>
+            <option value="BCA / MCA">BCA / MCA Only</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1">Eligibility Description</label>
+          <input type="text" id="editHackEligibility" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white" />
+        </div>
+        <button type="submit" class="btn-3d w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm">
+          Update Hackathon
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ENGINE ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 1. CONSTANTS, SPECIALIZATION TREE & NON-PLAINTEXT ORGANIZER GATE
+    // =========================================================================
+    // Character-code offset verification (works reliably in HTTP/HTTPS/iframe contexts without plaintext digits)
+    const PASS_CODE_OFFSETS = [50, 50, 50, 50, 50, 50];
+    const NAME_CODE_OFFSETS = [45, 41, 46];
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    const LOCAL_STORAGE_KEY = 'hackmatch_dypu_ambi_state_v3';
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'hackmatch-dypu-ambi';
+
+    const PROGRAM_SPECIALIZATIONS = {
+      'B.Tech CSE': [
+        'Computer Science & Engineering',
+        'Cybersecurity',
+        'Artificial Intelligence & Data Science',
+        'Artificial Intelligence & Machine Learning'
+      ],
+      'B.Tech Engineering': [
+        'Information Technology (IT)',
+        'E&TC Engineering',
+        'Mechanical Engineering',
+        'Civil Engineering'
+      ],
+      'BCA': ['Bachelor of Computer Applications (BCA)'],
+      'MCA': ['Master of Computer Applications (MCA)'],
+      'BBA / MBA': ['BBA', 'MBA'],
+      'B.Des / B.Pharm': ['B.Des', 'B.Pharm']
+    };
+
+    function verifyOffsetKey(rawInput, expectedOffsets) {
+      const clean = String(rawInput || '').trim();
+      if (clean.length !== expectedOffsets.length) return false;
+      let diff = 0;
+      for (let i = 0; i < expectedOffsets.length; i++) {
+        diff |= (clean.charCodeAt(i) - 7) ^ expectedOffsets[i];
+      }
+      return diff === 0;
+    }
+
+    function verifyPasscodeKey(rawInput) {
+      return verifyOffsetKey(rawInput, PASS_CODE_OFFSETS);
+    }
+
+    function verifyOrganizerNameKey(rawInput) {
+      return verifyOffsetKey(rawInput, NAME_CODE_OFFSETS);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // 2. PERSISTENT STATE MODEL (WAITING, TEAM_MEMBER, CANCELLED, EXPIRED, LEFT_TEAM)
+    // =========================================================================
+    let db = null;
+    let auth = null;
+    let cloudUser = null;
+    let cloudReady = false;
+
+    let state = {
+      hackathons: [],
+      studentAccounts: [],
+      currentUser: null,
+      lastCollegeId: '',
+      recentCollegeIds: [],
+      isAdminUnlocked: false,
+      eventFilter: 'ALL',
+      activeRegisterHackId: null
+    };
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.hackathons)) state.hackathons = parsed.hackathons;
+        if (Array.isArray(parsed.studentAccounts)) state.studentAccounts = parsed.studentAccounts;
+        if (parsed.currentUser) state.currentUser = parsed.currentUser;
+        if (parsed.lastCollegeId) state.lastCollegeId = parsed.lastCollegeId;
+        if (Array.isArray(parsed.recentCollegeIds)) state.recentCollegeIds = parsed.recentCollegeIds;
+        if (!state.lastCollegeId && state.currentUser && state.currentUser.collegeId) {
+          state.lastCollegeId = state.currentUser.collegeId;
+        }
+        if (!state.lastCollegeId && state.recentCollegeIds.length > 0) {
+          state.lastCollegeId = state.recentCollegeIds[0];
+        }
+      } catch (e) {
+        console.warn('Local state load fallback:', e);
+      }
+    }
+
+    function persistLocalBackup() {
+      try {
+        localStorage.setItem(
+          LOCAL_STORAGE_KEY,
+          JSON.stringify({
+            hackathons: state.hackathons,
+            studentAccounts: state.studentAccounts,
+            currentUser: state.currentUser,
+            lastCollegeId: state.lastCollegeId,
+            recentCollegeIds: state.recentCollegeIds
+          })
+        );
+      } catch (e) {
+        console.warn('Local storage write skipped:', e);
+      }
+    }
+
+    function getPublicDocRef() {
+      return doc(db, 'artifacts', appId, 'public', 'data', 'hackmatch_dypu_ambi', 'master_state');
+    }
+
+    function getUserSessionDocRef(uid) {
+      return doc(db, 'artifacts', appId, 'users', uid, 'profile', 'session');
+    }
+
+    async function initCloudDatabase() {
+      loadLocalBackup();
+      refreshActiveViews();
+
+      try {
+        if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+          return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          cloudUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          cloudUser = cred.user;
+        }
+
+        if (!cloudUser) return;
+        cloudReady = true;
+
+        // Subscribe to shared DYPU Ambi hackathons, waiting queues & student accounts
+        onSnapshot(
+          getPublicDocRef(),
+          async (snap) => {
+            if (snap.exists()) {
+              const data = snap.data();
+              if (Array.isArray(data.hackathons)) {
+                state.hackathons = data.hackathons;
+                state.hackathons.forEach((h) => ensureHackathonStructures(h));
+              }
+              if (Array.isArray(data.studentAccounts)) {
+                state.studentAccounts = data.studentAccounts;
+              }
+            } else {
+              await setDoc(getPublicDocRef(), {
+                hackathons: state.hackathons,
+                studentAccounts: state.studentAccounts,
+                updatedAt: Date.now()
+              });
+            }
+            refreshActiveViews();
+          },
+          (err) => {
+            console.error('Campus sync error:', err);
+          }
+        );
+
+        // Subscribe to user's saved session profile so returning later restores login automatically
+        onSnapshot(
+          getUserSessionDocRef(cloudUser.uid),
+          (snap) => {
+            if (snap.exists()) {
+              const sessionData = snap.data();
+              if (sessionData.currentUser) state.currentUser = sessionData.currentUser;
+              if (sessionData.lastCollegeId) state.lastCollegeId = sessionData.lastCollegeId;
+              if (Array.isArray(sessionData.recentCollegeIds)) state.recentCollegeIds = sessionData.recentCollegeIds;
+              if (!state.lastCollegeId && state.currentUser && state.currentUser.collegeId) {
+                state.lastCollegeId = state.currentUser.collegeId;
+              }
+              persistLocalBackup();
+              updateHeaderBadges();
+              renderReturningStudentBanner();
+              const activePrn = getActiveLookupCollegeId();
+              if (activePrn) {
+                const lookupInput = document.getElementById('lookupCollegeIdInput');
+                if (lookupInput && !lookupInput.value) {
+                  lookupInput.value = activePrn;
+                }
+              }
+            }
+          },
+          (err) => {
+            console.error('Session sync error:', err);
+          }
+        );
+      } catch (err) {
+        console.error('Database initialization fallback:', err);
+      }
+    }
+
+    function getActiveLookupCollegeId() {
+      if (state.currentUser && state.currentUser.collegeId) {
+        return state.currentUser.collegeId.trim().toUpperCase();
+      }
+      if (state.lastCollegeId) {
+        return state.lastCollegeId.trim().toUpperCase();
+      }
+      if (Array.isArray(state.recentCollegeIds) && state.recentCollegeIds.length > 0) {
+        return String(state.recentCollegeIds[0]).trim().toUpperCase();
+      }
+      return '';
+    }
+
+    function refreshActiveViews() {
+      state.hackathons.forEach((h) => {
+        ensureHackathonStructures(h);
+        checkAndApplyHackathonExpiration(h);
+      });
+      updateHeaderBadges();
+      renderReturningStudentBanner();
+
+      const activePrn = getActiveLookupCollegeId();
+      const lookupInput = document.getElementById('lookupCollegeIdInput');
+      if (lookupInput && !lookupInput.value && activePrn) {
+        lookupInput.value = activePrn;
+      }
+
+      if (!document.getElementById('view-events').classList.contains('hidden')) {
+        renderHackathonsBoard();
+      }
+      if (!document.getElementById('view-lookup').classList.contains('hidden')) {
+        const currentQuery =
+          (lookupInput && lookupInput.value.trim().toUpperCase()) || activePrn;
+        if (currentQuery) executeCollegeIdSearch(currentQuery);
+      }
+      if (!document.getElementById('view-admin').classList.contains('hidden') && state.isAdminUnlocked) {
+        renderAdminPanel();
+      }
+    }
+
+    async function saveState() {
+      persistLocalBackup();
+      updateHeaderBadges();
+      renderReturningStudentBanner();
+
+      if (!cloudReady || !db || !cloudUser) return;
+
+      try {
+        await setDoc(getPublicDocRef(), {
+          hackathons: state.hackathons,
+          studentAccounts: state.studentAccounts,
+          updatedAt: Date.now()
+        });
+
+        await setDoc(getUserSessionDocRef(cloudUser.uid), {
+          currentUser: state.currentUser,
+          lastCollegeId: state.lastCollegeId,
+          recentCollegeIds: state.recentCollegeIds,
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error('Failed to save to cloud database:', err);
+      }
+    }
+
+    // =========================================================================
+    // 3. FAIR FIFO WAITING QUEUE & TEAM VACANCY QUEUE ENGINE
+    // =========================================================================
+    function ensureHackathonStructures(hack) {
+      if (!Array.isArray(hack.participants)) hack.participants = [];
+      if (!Array.isArray(hack.waitingQueue)) hack.waitingQueue = [];
+      if (!Array.isArray(hack.teams)) hack.teams = [];
+      if (!Array.isArray(hack.vacancyQueue)) hack.vacancyQueue = [];
+      if (!hack.startTimestamp) hack.startTimestamp = Date.now() + 72 * 60 * 60 * 1000;
+      if (!hack.allowedBranch) hack.allowedBranch = 'ALL';
+    }
+
+    function isStudentEligibleForHackathon(hack, student) {
+      const rule = hack.allowedBranch || 'ALL';
+      if (rule === 'ALL') return true;
+      const prog = String(student.program || '').toUpperCase();
+      const branch = String(student.branch || student.course || '').toUpperCase();
+      if (rule === 'B.Tech CSE') {
+        return prog.includes('B.TECH CSE') || branch.includes('COMPUTER SCIENCE') || branch.includes('CYBERSECURITY') || branch.includes('ARTIFICIAL INTELLIGENCE');
+      }
+      if (rule === 'B.Tech') {
+        return prog.includes('B.TECH');
+      }
+      if (rule === 'BCA / MCA') {
+        return prog.includes('BCA') || prog.includes('MCA');
+      }
+      return true;
+    }
+
+    function isCandidateEligibleForTeamSlot(hack, team, candidate) {
+      if (!isStudentEligibleForHackathon(hack, candidate)) return false;
+      const N = Number(hack.teamSize);
+      const G = Math.min(Number(hack.minGirls || 0), N);
+
+      const currentMembers = team.teamMembers
+        .map((pid) => hack.participants.find((p) => p.id === pid))
+        .filter(Boolean);
+
+      if (currentMembers.length >= N) return false;
+
+      const currentFemales = currentMembers.filter((m) => m.gender === 'Female').length;
+      const remainingOpenSlotsAfterThis = N - (currentMembers.length + 1);
+      const femalesAfterThis = currentFemales + (candidate.gender === 'Female' ? 1 : 0);
+
+      // Ensure remaining open slots can still satisfy the minimum female quota G
+      return femalesAfterThis + remainingOpenSlotsAfterThis >= G;
+    }
+
+    /**
+     * Step A: Process open team vacancies in strict FIFO creation order (`vacancyQueue`).
+     * Existing teammates remain untouched; each vacancy scans `waitingQueue` from #1
+     * to find the earliest eligible waiting student without resetting or randomizing the queue.
+     */
+    function processVacancyQueue(hack) {
+      ensureHackathonStructures(hack);
+      if (hack.status === 'STARTED') return;
+
+      let filledAny = true;
+      while (filledAny && hack.vacancyQueue.length > 0 && hack.waitingQueue.length > 0) {
+        filledAny = false;
+
+        for (let vIdx = 0; vIdx < hack.vacancyQueue.length; vIdx++) {
+          const vacancy = hack.vacancyQueue[vIdx];
+          const team = hack.teams.find((t) => t.teamId === vacancy.teamId);
+
+          if (!team || team.teamMembers.length >= Number(hack.teamSize)) {
+            hack.vacancyQueue.splice(vIdx, 1);
+            filledAny = true;
+            break;
+          }
+
+          // Scan waitingQueue from front (#1) to back to find the FIRST eligible waiting student
+          let chosenWaitIdx = -1;
+          for (let wIdx = 0; wIdx < hack.waitingQueue.length; wIdx++) {
+            const candidateId = hack.waitingQueue[wIdx];
+            const candidate = hack.participants.find((p) => p.id === candidateId && p.status === 'WAITING');
+            if (!candidate) continue;
+
+            if (isCandidateEligibleForTeamSlot(hack, team, candidate)) {
+              chosenWaitIdx = wIdx;
+              break;
+            }
+          }
+
+          if (chosenWaitIdx !== -1) {
+            const [assignedId] = hack.waitingQueue.splice(chosenWaitIdx, 1);
+            const assignedStudent = hack.participants.find((p) => p.id === assignedId);
+            if (assignedStudent) {
+              team.teamMembers.push(assignedStudent.id);
+              team.vacancies = Math.max(0, Number(hack.teamSize) - team.teamMembers.length);
+              assignedStudent.status = 'TEAM_MEMBER';
+              assignedStudent.teamId = team.teamId;
+              assignedStudent.matchedAt = Date.now();
+            }
+            // Remove the filled vacancy from vacancyQueue
+            hack.vacancyQueue.splice(vIdx, 1);
+            filledAny = true;
+            break; // Restart from oldest remaining vacancy in FIFO order
+          }
+        }
+      }
+    }
+
+    /**
+     * Step B: Once all fillable vacancies in `vacancyQueue` have been checked,
+     * check if enough eligible students remain in `waitingQueue` to form a brand-new complete team
+     * of size `N` with at least `G` female participants, picking strictly in chronological waiting order.
+     */
+    function formNewTeamsFromWaitingQueue(hack) {
+      ensureHackathonStructures(hack);
+      if (hack.status === 'STARTED') return;
+
+      const N = Number(hack.teamSize);
+      const G = Math.min(Number(hack.minGirls || 0), N);
+      const maxMales = N - G;
+
+      let formedTeam = true;
+      while (formedTeam) {
+        formedTeam = false;
+        if (hack.waitingQueue.length < N) break;
+
+        const selectedIndices = [];
+        let femaleCount = 0;
+        let maleCount = 0;
+
+        for (let i = 0; i < hack.waitingQueue.length; i++) {
+          if (selectedIndices.length === N) break;
+          const pid = hack.waitingQueue[i];
+          const stu = hack.participants.find((p) => p.id === pid && p.status === 'WAITING');
+          if (!stu || !isStudentEligibleForHackathon(hack, stu)) continue;
+
+          if (stu.gender === 'Female') {
+            selectedIndices.push(i);
+            femaleCount++;
+          } else if (maleCount < maxMales) {
+            selectedIndices.push(i);
+            maleCount++;
+          }
+        }
+
+        if (selectedIndices.length === N && femaleCount >= G) {
+          // Remove selected students from waitingQueue in descending index order so remaining indices stay intact
+          const chosenIds = selectedIndices.map((idx) => hack.waitingQueue[idx]);
+          for (let k = selectedIndices.length - 1; k >= 0; k--) {
+            hack.waitingQueue.splice(selectedIndices[k], 1);
+          }
+
+          const teamNumber = hack.teams.length + 1;
+          const teamId = `${hack.id}-team-${teamNumber}-${Date.now().toString(36)}`;
+          const newTeam = {
+            teamId,
+            teamNumber,
+            hackathonId: hack.id,
+            teamSize: N,
+            minGirls: G,
+            teamMembers: chosenIds,
+            vacancies: 0,
+            leaveRequests: []
+          };
+
+          chosenIds.forEach((pid) => {
+            const member = hack.participants.find((p) => p.id === pid);
+            if (member) {
+              member.status = 'TEAM_MEMBER';
+              member.teamId = teamId;
+              member.matchedAt = Date.now();
+            }
+          });
+
+          hack.teams.push(newTeam);
+          formedTeam = true;
+        }
+      }
+    }
+
+    /**
+     * Master Matching Runner:
+     * 1. Clean invalid IDs from waitingQueue while preserving exact order.
+     * 2. Fill open vacancies in FIFO creation order (`processVacancyQueue`).
+     * 3. Form new teams from remaining waiting students (`formNewTeamsFromWaitingQueue`).
+     */
+    function runMatchingEngine(hack) {
+      ensureHackathonStructures(hack);
+      hack.waitingQueue = hack.waitingQueue.filter((pid) => {
+        const p = hack.participants.find((item) => item.id === pid);
+        return p && p.status === 'WAITING';
+      });
+
+      if (hack.status === 'STARTED') {
+        checkAndApplyHackathonExpiration(hack);
+        return;
+      }
+
+      processVacancyQueue(hack);
+      formNewTeamsFromWaitingQueue(hack);
+    }
+
+    function checkAndApplyHackathonExpiration(hack) {
+      ensureHackathonStructures(hack);
+      const now = Date.now();
+      let changed = false;
+
+      if (hack.status !== 'STARTED' && hack.startTimestamp && now >= Number(hack.startTimestamp)) {
+        hack.status = 'STARTED';
+        changed = true;
+      }
+
+      if (hack.status === 'STARTED' && hack.waitingQueue.length > 0) {
+        hack.waitingQueue.forEach((pid) => {
+          const p = hack.participants.find((item) => item.id === pid);
+          if (p && p.status === 'WAITING') {
+            p.status = 'EXPIRED';
+          }
+        });
+        hack.waitingQueue = [];
+        changed = true;
+      }
+
+      return changed;
+    }
+
+    /**
+     * Executes an approved team member leave:
+     * 1. Removes the member from `team.teamMembers` (existing teammates remain untouched in the team!).
+     * 2. Marks the leaving student's status as `LEFT_TEAM`.
+     * 3. Creates a vacancy entry in `hack.vacancyQueue` with creation timestamp (FIFO).
+     * 4. Immediately runs `runMatchingEngine(hack)` to fill the vacancy from `waitingQueue` if eligible.
+     */
+    function executeApprovedMemberLeave(hack, team, leavingParticipantId) {
+      ensureHackathonStructures(hack);
+      const memberIdx = team.teamMembers.indexOf(leavingParticipantId);
+      if (memberIdx === -1) return;
+
+      team.teamMembers.splice(memberIdx, 1);
+      team.vacancies = Math.max(0, Number(hack.teamSize) - team.teamMembers.length);
+
+      // Clear any active leave request by this member
+      if (Array.isArray(team.leaveRequests)) {
+        team.leaveRequests = team.leaveRequests.filter((r) => r.requesterId !== leavingParticipantId);
+      }
+
+      const leavingStudent = hack.participants.find((p) => p.id === leavingParticipantId);
+      if (leavingStudent) {
+        leavingStudent.status = 'LEFT_TEAM';
+        leavingStudent.teamId = null;
+        leavingStudent.leftAt = Date.now();
+      }
+
+      // Append vacancy to FIFO vacancyQueue (preserving creation order across multiple teams!)
+      hack.vacancyQueue.push({
+        vacancyId: 'vac-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        teamId: team.teamId,
+        createdAt: Date.now()
+      });
+
+      runMatchingEngine(hack);
+    }
+
+    // =========================================================================
+    // 4. UI HELPERS: TOASTS, CONFIRMATION MODAL, SPECIALIZATION DROPDOWN
+    // =========================================================================
+    function showToast(title, message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const borders = {
+        info: 'border-blue-500/50',
+        success: 'border-emerald-500/50',
+        warning: 'border-amber-500/50',
+        danger: 'border-rose-500/50'
+      };
+      const dots = {
+        info: 'bg-blue-400',
+        success: 'bg-emerald-400',
+        warning: 'bg-amber-400',
+        danger: 'bg-rose-400'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto glass-surface border ${borders[type]} rounded-2xl p-4 shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.innerHTML = `
+        <div class="flex items-start gap-3">
+          <span class="w-2.5 h-2.5 rounded-full ${dots[type]} mt-1.5 shrink-0"></span>
+          <div class="flex-1">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-white">${escapeHtml(title)}</h4>
+            <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">${escapeHtml(message)}</p>
+          </div>
+        </div>
+      `;
+      container.appendChild(toast);
+      requestAnimationFrame(() => toast.classList.remove('translate-y-2', 'opacity-0'));
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4500);
+    }
+
+    function openConfirmDialog(title, message, confirmBtnText, onConfirmCallback) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalMessage').textContent = message;
+      const yesBtn = document.getElementById('confirmModalYesBtn');
+      yesBtn.textContent = confirmBtnText || 'Confirm';
+      yesBtn.onclick = () => {
+        closeModal('confirmActionModal');
+        onConfirmCallback();
+      };
+      openModal('confirmActionModal');
+    }
+
+    function updateSpecializationDropdown(programSelectId, branchSelectId, preselectedBranch = null) {
+      const program = document.getElementById(programSelectId).value;
+      const branchSelect = document.getElementById(branchSelectId);
+      const options = PROGRAM_SPECIALIZATIONS[program] || ['Computer Science & Engineering'];
+
+      branchSelect.innerHTML = options
+        .map((opt) => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`)
+        .join('');
+
+      if (preselectedBranch && options.includes(preselectedBranch)) {
+        branchSelect.value = preselectedBranch;
+      }
+    }
+
+    function formatHackathonDate(ts) {
+      if (!ts) return 'Scheduled at DYPU Ambi Campus';
+      const d = new Date(Number(ts));
+      return d.toLocaleString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    }
+
+    function formatTimeRemaining(startTs) {
+      const diffMs = Number(startTs) - Date.now();
+      if (diffMs <= 0) return 'Started';
+      const totalHours = Math.floor(diffMs / (1000 * 60 * 60));
+      const days = Math.floor(totalHours / 24);
+      const hours = totalHours % 24;
+      if (days > 0) return `${days}d ${hours}h remaining`;
+      return `${hours}h remaining (≤ 24h rule active)`;
+    }
+
+    // =========================================================================
+    // 5. STUDENT ACCOUNT & SESSION PERSISTENCE
+    // =========================================================================
+    function openAuthModal(defaultTab = 'signup') {
+      switchAuthTab(defaultTab);
+      const rememberedPrn = getActiveLookupCollegeId();
+      if (state.currentUser) {
+        document.getElementById('authFullName').value = state.currentUser.fullName || '';
+        document.getElementById('authGender').value = state.currentUser.gender || 'Male';
+        document.getElementById('authYear').value = state.currentUser.year || '2nd Year';
+        document.getElementById('authProgram').value = state.currentUser.program || 'B.Tech CSE';
+        updateSpecializationDropdown('authProgram', 'authBranch', state.currentUser.branch);
+        document.getElementById('authPhone').value = state.currentUser.phone || '';
+        document.getElementById('authWhatsApp').value = state.currentUser.whatsapp || state.currentUser.phone || '';
+        document.getElementById('authCollegeId').value = state.currentUser.collegeId || '';
+        document.getElementById('authRollNo').value = state.currentUser.rollNo || '';
+        document.getElementById('loginCollegeId').value = state.currentUser.collegeId || '';
+      } else {
+        updateSpecializationDropdown('authProgram', 'authBranch');
+        if (rememberedPrn) {
+          document.getElementById('loginCollegeId').value = rememberedPrn;
+          document.getElementById('authCollegeId').value = rememberedPrn;
+        }
+      }
+      toggleAuthSameAsPhone();
+      openModal('authModal');
+    }
+
+    function switchAuthTab(tab) {
+      const signupForm = document.getElementById('studentSignupForm');
+      const loginForm = document.getElementById('studentLoginForm');
+      const tabSignup = document.getElementById('authTabSignup');
+      const tabLogin = document.getElementById('authTabLogin');
+
+      if (tab === 'signup') {
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+        tabSignup.classList.add('bg-blue-600', 'text-white');
+        tabSignup.classList.remove('text-slate-400');
+        tabLogin.classList.remove('bg-blue-600', 'text-white');
+        tabLogin.classList.add('text-slate-400');
+      } else {
+        signupForm.classList.add('hidden');
+        loginForm.classList.remove('hidden');
+        tabLogin.classList.add('bg-blue-600', 'text-white');
+        tabLogin.classList.remove('text-slate-400');
+        tabSignup.classList.remove('bg-blue-600', 'text-white');
+        tabSignup.classList.add('text-slate-400');
+      }
+    }
+
+    function toggleAuthSameAsPhone() {
+      const checked = document.getElementById('authSameAsPhone').checked;
+      const phoneEl = document.getElementById('authPhone');
+      const waEl = document.getElementById('authWhatsApp');
+      if (checked) {
+        waEl.value = phoneEl.value;
+        waEl.readOnly = true;
+        waEl.classList.add('opacity-70');
+      } else {
+        waEl.readOnly = false;
+        waEl.classList.remove('opacity-70');
+      }
+    }
+
+    function syncAuthWhatsAppIfChecked() {
+      if (document.getElementById('authSameAsPhone').checked) {
+        document.getElementById('authWhatsApp').value = document.getElementById('authPhone').value;
+      }
+    }
+
+    function handleStudentSignupSubmit(e) {
+      e.preventDefault();
+      const account = {
+        fullName: document.getElementById('authFullName').value.trim(),
+        gender: document.getElementById('authGender').value,
+        year: document.getElementById('authYear').value,
+        program: document.getElementById('authProgram').value,
+        branch: document.getElementById('authBranch').value,
+        course: `${document.getElementById('authProgram').value} (${document.getElementById('authBranch').value})`,
+        phone: document.getElementById('authPhone').value.trim(),
+        whatsapp: document.getElementById('authWhatsApp').value.trim() || document.getElementById('authPhone').value.trim(),
+        collegeId: document.getElementById('authCollegeId').value.trim().toUpperCase(),
+        rollNo: document.getElementById('authRollNo').value.trim().toUpperCase()
+      };
+
+      const existingIdx = state.studentAccounts.findIndex((a) => a.collegeId === account.collegeId);
+      if (existingIdx >= 0) {
+        state.studentAccounts[existingIdx] = account;
+      } else {
+        state.studentAccounts.push(account);
+      }
+
+      state.currentUser = account;
+      state.lastCollegeId = account.collegeId;
+      state.recentCollegeIds = [account.collegeId, ...state.recentCollegeIds.filter((id) => id !== account.collegeId)].slice(0, 6);
+      saveState();
+      closeModal('authModal');
+      showToast('Profile Saved', `Welcome ${account.fullName} (${account.collegeId}). Your registration status will persist across browser sessions.`, 'success');
+    }
+
+    function handleStudentLoginSubmit(e) {
+      e.preventDefault();
+      const cid = document.getElementById('loginCollegeId').value.trim().toUpperCase();
+      const phoneInput = document.getElementById('loginPhone').value.trim();
+
+      let foundAccount = state.studentAccounts.find((a) => a.collegeId === cid);
+      if (!foundAccount) {
+        state.hackathons.forEach((h) => {
+          ensureHackathonStructures(h);
+          const pMatch = h.participants.find((p) => p.collegeId.toUpperCase() === cid);
+          if (pMatch && !foundAccount) {
+            foundAccount = {
+              fullName: pMatch.fullName,
+              gender: pMatch.gender,
+              year: pMatch.year,
+              program: pMatch.program || 'B.Tech CSE',
+              branch: pMatch.branch || pMatch.course,
+              course: pMatch.course,
+              phone: pMatch.phone,
+              whatsapp: pMatch.whatsapp,
+              collegeId: pMatch.collegeId.toUpperCase(),
+              rollNo: pMatch.rollNo || ''
+            };
+          }
+        });
+      }
+
+      if (!foundAccount) {
+        showToast('Not Found', `No saved profile or registration found for ${cid}. Please register or save your profile first.`, 'warning');
+        return;
+      }
+
+      if (phoneInput && foundAccount.phone !== phoneInput) {
+        showToast('Phone Mismatch', 'The mobile number entered does not match this PRN.', 'danger');
+        return;
+      }
+
+      state.currentUser = foundAccount;
+      state.lastCollegeId = foundAccount.collegeId;
+      state.recentCollegeIds = [foundAccount.collegeId, ...state.recentCollegeIds.filter((id) => id !== foundAccount.collegeId)].slice(0, 6);
+      saveState();
+      closeModal('authModal');
+      lookupByCollegeId(foundAccount.collegeId);
+      showToast('Session Restored', `Welcome back, ${foundAccount.fullName} (${foundAccount.collegeId}).`, 'success');
+    }
+
+    function logoutStudentAccount() {
+      if (state.currentUser && state.currentUser.collegeId) {
+        state.lastCollegeId = state.currentUser.collegeId.trim().toUpperCase();
+      }
+      state.currentUser = null;
+      saveState();
+      refreshActiveViews();
+      showToast('Signed Out', 'Your registrations and last PRN remain saved for quick lookup.', 'info');
+    }
+
+    function renderReturningStudentBanner() {
+      const banner = document.getElementById('returningStudentBanner');
+      if (!state.currentUser) {
+        banner.classList.add('hidden');
+        return;
+      }
+      banner.classList.remove('hidden');
+      document.getElementById('bannerStudentName').textContent = state.currentUser.fullName;
+      document.getElementById('bannerStudentId').textContent = `[${state.currentUser.collegeId}]`;
+      document.getElementById('bannerStudentMeta').textContent = `${state.currentUser.year} • ${state.currentUser.branch || state.currentUser.course}`;
+    }
+
+    // =========================================================================
+    // 6. VIEW NAVIGATION & DISCREET ORGANIZER ACCESS
+    // =========================================================================
+    function resetAdminAuthModalUI() {
+      const step1 = document.getElementById('adminStep1Form');
+      const step2 = document.getElementById('adminStep2Form');
+      const sub = document.getElementById('adminAuthSubtitle');
+      const pinIn = document.getElementById('adminPinInput');
+      const nameIn = document.getElementById('adminNameInput');
+
+      if (pinIn) pinIn.value = '';
+      if (nameIn) nameIn.value = '';
+      if (step1) step1.classList.remove('hidden');
+      if (step2) step2.classList.add('hidden');
+      if (sub) sub.textContent = 'Step 1 of 2: Enter your secret passcode.';
+    }
+
+    function switchView(viewName) {
+      if (viewName === 'admin') {
+        state.isAdminUnlocked = false;
+        resetAdminAuthModalUI();
+        openModal('adminPinModal');
+        setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+        return;
+      }
+
+      if (state.isAdminUnlocked) {
+        state.isAdminUnlocked = false;
+      }
+
+      ['events', 'lookup', 'admin'].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${v}`);
+        if (btn) {
+          btn.classList.remove('bg-blue-600', 'text-white', 'shadow');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      document.getElementById(`view-${viewName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${viewName}`);
+      if (activeBtn) {
+        activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow');
+        activeBtn.classList.remove('text-slate-400');
+      }
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        if (btn.dataset.view === viewName) {
+          btn.classList.add('text-blue-400');
+          btn.classList.remove('text-slate-400');
+        } else {
+          btn.classList.remove('text-blue-400');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      if (viewName === 'events') renderHackathonsBoard();
+      if (viewName === 'lookup') {
+        const cid = document.getElementById('lookupCollegeIdInput').value.trim().toUpperCase() || getActiveLookupCollegeId();
+        if (cid) {
+          document.getElementById('lookupCollegeIdInput').value = cid;
+          executeCollegeIdSearch(cid);
+        }
+      }
+    }
+
+    function openUnlockedAdminView() {
+      ['events', 'lookup'].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.add('hidden');
+        const btn = document.getElementById(`nav-${v}`);
+        if (btn) {
+          btn.classList.remove('bg-blue-600', 'text-white', 'shadow');
+          btn.classList.add('text-slate-400');
+        }
+      });
+
+      document.querySelectorAll('.mobile-nav-btn').forEach((btn) => {
+        btn.classList.remove('text-blue-400');
+        btn.classList.add('text-slate-400');
+      });
+
+      // Set sensible default start date (+72h) in create form
+      const startInput = document.getElementById('adminHackStartIso');
+      if (startInput && !startInput.value) {
+        const defaultFuture = new Date(Date.now() + 72 * 60 * 60 * 1000);
+        startInput.value = defaultFuture.toISOString().slice(0, 16);
+      }
+
+      document.getElementById('view-admin').classList.remove('hidden');
+      renderAdminPanel();
+    }
+
+    function handleAdminNavClick() {
+      state.isAdminUnlocked = false;
+      resetAdminAuthModalUI();
+      openModal('adminPinModal');
+      setTimeout(() => document.getElementById('adminPinInput').focus(), 100);
+    }
+
+    function handleAdminPinSubmit(e) {
+      e.preventDefault();
+      const entered = document.getElementById('adminPinInput').value.trim();
+      const isValid = verifyPasscodeKey(entered);
+      document.getElementById('adminPinInput').value = '';
+
+      if (isValid) {
+        document.getElementById('adminStep1Form').classList.add('hidden');
+        document.getElementById('adminStep2Form').classList.remove('hidden');
+        document.getElementById('adminAuthSubtitle').textContent = 'Step 2 of 2: Enter organizer verification name.';
+        setTimeout(() => document.getElementById('adminNameInput').focus(), 80);
+      } else {
+        showToast('Invalid Passcode', 'Access denied.', 'danger');
+      }
+    }
+
+    function handleAdminNameSubmit(e) {
+      e.preventDefault();
+      const enteredName = document.getElementById('adminNameInput').value.trim();
+      const isNameValid = verifyOrganizerNameKey(enteredName);
+      document.getElementById('adminNameInput').value = '';
+
+      if (isNameValid) {
+        state.isAdminUnlocked = true;
+        closeModal('adminPinModal');
+        resetAdminAuthModalUI();
+        openUnlockedAdminView();
+        showToast('Organizer Panel Unlocked', 'Full DYPU Ambi queue and hackathon management active.', 'success');
+      } else {
+        resetAdminAuthModalUI();
+        closeModal('adminPinModal');
+        showToast('Verification Failed', 'Incorrect organizer name. Access denied.', 'danger');
+      }
+    }
+
+    function lockFounderAdmin() {
+      state.isAdminUnlocked = false;
+      switchView('events');
+      showToast('Panel Locked', 'Returned to student view.', 'info');
+    }
+
+    // =========================================================================
+    // 7. ACTIVE HACKATHONS BOARD (STRICTLY PRIVATE WAITING QUEUE — NO NAMES/ROLES)
+    // =========================================================================
+    function setFilter(filterVal) {
+      state.eventFilter = filterVal;
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        if (btn.dataset.filter === filterVal) {
+          btn.classList.add('bg-blue-600', 'text-white');
+          btn.classList.remove('bg-slate-900', 'text-slate-300', 'border', 'border-slate-800');
+        } else {
+          btn.classList.remove('bg-blue-600', 'text-white');
+          btn.classList.add('bg-slate-900', 'text-slate-300', 'border', 'border-slate-800');
+        }
+      });
+      renderHackathonsBoard();
+    }
+
+    function renderHackathonsBoard() {
+      const grid = document.getElementById('hackathonsGrid');
+      const filtered = state.hackathons.filter((h) => state.eventFilter === 'ALL' || h.status === state.eventFilter);
+
+      if (state.hackathons.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full glass-surface rounded-3xl p-10 text-center border border-slate-800/80">
+            <h3 class="text-base sm:text-lg font-bold text-white">No Active Hackathons Published Yet</h3>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
+              Hackathons published for D.Y. Patil University — Ambi Campus will appear here. Save your student profile above so you are ready to join!
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full glass-surface rounded-3xl p-10 text-center">
+            <p class="text-slate-400 font-semibold">No hackathons match this filter.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((hack) => {
+        ensureHackathonStructures(hack);
+        const formedTeamsCount = hack.teams.length;
+        const openVacanciesCount = hack.vacancyQueue.length;
+        const waitingCount = hack.waitingQueue.length;
+
+        // Check if current or last-used student PRN is registered in this hackathon (works even after sign out!)
+        let personalBannerHtml = '';
+        const activeCid = getActiveLookupCollegeId();
+        if (activeCid) {
+          const me = hack.participants.find((p) => p.collegeId.toUpperCase() === activeCid);
+          if (me) {
+            if (me.status === 'WAITING') {
+              const myPos = hack.waitingQueue.indexOf(me.id) + 1;
+              personalBannerHtml = `
+                <div class="mt-3 p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between text-xs">
+                  <span class="text-amber-200 font-semibold">PRN <span class="font-mono text-white">${escapeHtml(activeCid)}</span> waiting position: <strong class="font-mono text-amber-300 text-sm">#${myPos}</strong></span>
+                  <button type="button" onclick="lookupByCollegeId('${escapeHtml(activeCid)}')" class="text-amber-300 font-bold underline">Manage →</button>
+                </div>
+              `;
+            } else if (me.status === 'TEAM_MEMBER') {
+              const myTeam = hack.teams.find((t) => t.teamId === me.teamId);
+              personalBannerHtml = `
+                <div class="mt-3 p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-between text-xs">
+                  <span class="text-emerald-200 font-semibold">PRN <span class="font-mono text-white">${escapeHtml(activeCid)}</span> matched into <strong class="font-mono text-emerald-300">Team #0${myTeam ? myTeam.teamNumber : ''}</strong></span>
+                  <button type="button" onclick="lookupByCollegeId('${escapeHtml(activeCid)}')" class="text-emerald-300 font-bold underline">Open Squad →</button>
+                </div>
+              `;
+            } else if (me.status === 'EXPIRED') {
+              personalBannerHtml = `
+                <div class="mt-3 p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200">
+                  <strong>Waiting Expired (${escapeHtml(activeCid)}):</strong> Hackathon started while you were waiting.
+                </div>
+              `;
+            }
+          }
+        }
+
+        return `
+          <article class="depth-card glass-surface rounded-3xl p-6 flex flex-col justify-between relative overflow-hidden" onmousemove="handleCardTilt(event, this)" onmouseleave="resetCardTilt(this)">
+            <div class="card-3d-inner">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-blue-500/15 text-blue-400 border border-blue-500/30">
+                  D.Y. PATIL UNIVERSITY — AMBI
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold ${
+                  hack.status === 'STARTED'
+                    ? 'bg-rose-500/20 text-rose-400 border border-rose-500/35'
+                    : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/35'
+                }">
+                  ${hack.status === 'STARTED' ? 'HACKATHON CLOSED / STARTED' : 'OPEN FOR REGISTRATION'}
+                </span>
+              </div>
+
+              <h3 class="text-lg sm:text-xl font-extrabold text-white leading-snug">${escapeHtml(hack.title)}</h3>
+              <p class="text-xs text-blue-400 font-medium mt-1">${escapeHtml(hack.tagline)}</p>
+              <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono text-slate-400 mt-1.5">
+                <span>${escapeHtml(formatHackathonDate(hack.startTimestamp))}</span>
+                <span>•</span>
+                <span class="text-emerald-400">${escapeHtml(formatTimeRemaining(hack.startTimestamp))}</span>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(hack.venue || 'DYPU Ambi Campus')}</p>
+
+              <p class="text-[11px] text-slate-300 mt-2.5 bg-slate-950/60 border border-slate-800/80 rounded-xl px-3 py-1.5">
+                <strong class="text-amber-300 font-mono">Eligibility:</strong> ${escapeHtml(hack.eligibility || 'DYPU Ambi Campus students')}
+              </p>
+
+              <!-- Aggregate Privacy-Safe Metrics (NO student names, roles, or public queue list) -->
+              <div class="grid grid-cols-3 gap-2 my-4 p-3 rounded-2xl bg-slate-950/85 border border-slate-800 text-center">
+                <div>
+                  <div class="text-[10px] uppercase text-slate-400">Team Size</div>
+                  <div class="text-sm font-mono font-bold text-white">${hack.teamSize} Members</div>
+                </div>
+                <div class="border-x border-slate-800">
+                  <div class="text-[10px] uppercase text-slate-400">Min Female Quota</div>
+                  <div class="text-sm font-mono font-bold text-amber-300">${hack.minGirls} Female${Number(hack.minGirls) === 1 ? '' : 's'}</div>
+                </div>
+                <div>
+                  <div class="text-[10px] uppercase text-slate-400">Formed Teams</div>
+                  <div class="text-sm font-mono font-bold text-emerald-400">${formedTeamsCount} Squad${formedTeamsCount === 1 ? '' : 's'}</div>
+                </div>
+              </div>
+
+              <!-- Private Queue Privacy Notice -->
+              <div class="p-3.5 rounded-2xl bg-slate-950/75 border border-slate-800/90 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-semibold text-slate-200">Private FIFO Waiting Queue</div>
+                  <div class="text-[11px] text-slate-400 mt-0.5">
+                    ${hack.status === 'STARTED'
+                      ? 'Registration closed. Waiting positions have expired.'
+                      : openVacanciesCount > 0
+                      ? `${openVacanciesCount} open team vacanc${openVacanciesCount === 1 ? 'y' : 'ies'} prioritized for eligible waiting students.`
+                      : `${waitingCount} student${waitingCount === 1 ? '' : 's'} currently in private queue (identities hidden).`}
+                  </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-[11px] text-slate-300 shrink-0">
+                  PRIVATE
+                </span>
+              </div>
+
+              ${personalBannerHtml}
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-5 pt-4 border-t border-slate-800/70 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 card-3d-inner">
+              <button onclick="openRegisterModal('${hack.id}')" ${hack.status === 'STARTED' ? 'disabled' : ''} class="btn-3d flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition ${
+                hack.status === 'STARTED'
+                  ? 'bg-slate-800 text-slate-500 cursor-not-allowed shadow-none'
+                  : 'bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white'
+              }">
+                ${hack.status === 'STARTED' ? 'Hackathon Closed' : 'Join Private Waiting List'}
+              </button>
+
+              <button onclick="switchView('lookup')" class="py-2.5 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold transition">
+                Check My Position
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 8. STUDENT REGISTRATION MODAL & WAITING LIST ENTRY
+    // =========================================================================
+    function openRegisterModal(hackId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack || hack.status === 'STARTED') return;
+
+      state.activeRegisterHackId = hackId;
+      document.getElementById('regHackTitle').textContent = hack.title;
+      document.getElementById('regHackMeta').textContent =
+        `Team Size: ${hack.teamSize} Members • Minimum Females Required: ${hack.minGirls}`;
+
+      if (state.currentUser) {
+        document.getElementById('regFullName').value = state.currentUser.fullName || '';
+        document.getElementById('regGender').value = state.currentUser.gender || 'Male';
+        document.getElementById('regYear').value = state.currentUser.year || '2nd Year';
+        document.getElementById('regProgram').value = state.currentUser.program || 'B.Tech CSE';
+        updateSpecializationDropdown('regProgram', 'regBranch', state.currentUser.branch);
+        document.getElementById('regPhone').value = state.currentUser.phone || '';
+        document.getElementById('regWhatsApp').value = state.currentUser.whatsapp || state.currentUser.phone || '';
+        document.getElementById('regCollegeId').value = state.currentUser.collegeId || '';
+        document.getElementById('regRollNo').value = state.currentUser.rollNo || '';
+      } else {
+        updateSpecializationDropdown('regProgram', 'regBranch');
+      }
+
+      document.getElementById('sameAsPhoneCheck').checked = true;
+      toggleSameAsPhone();
+      openModal('registerModal');
+    }
+
+    function toggleSameAsPhone() {
+      const isChecked = document.getElementById('sameAsPhoneCheck').checked;
+      const phoneInput = document.getElementById('regPhone');
+      const waInput = document.getElementById('regWhatsApp');
+
+      if (isChecked) {
+        waInput.value = phoneInput.value;
+        waInput.readOnly = true;
+        waInput.classList.add('opacity-70');
+      } else {
+        waInput.readOnly = false;
+        waInput.classList.remove('opacity-70');
+      }
+    }
+
+    function syncWhatsAppIfChecked() {
+      if (document.getElementById('sameAsPhoneCheck').checked) {
+        document.getElementById('regWhatsApp').value = document.getElementById('regPhone').value;
+      }
+    }
+
+    function handleStudentRegisterSubmit(e) {
+      e.preventDefault();
+      const hack = state.hackathons.find((h) => h.id === state.activeRegisterHackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      if (hack.status === 'STARTED' || checkAndApplyHackathonExpiration(hack)) {
+        saveState();
+        closeModal('registerModal');
+        showToast('Hackathon Closed', 'This hackathon has already started and is no longer accepting registrations.', 'danger');
+        return;
+      }
+
+      const fullName = document.getElementById('regFullName').value.trim();
+      const gender = document.getElementById('regGender').value;
+      const year = document.getElementById('regYear').value;
+      const program = document.getElementById('regProgram').value;
+      const branch = document.getElementById('regBranch').value;
+      const course = `${program} — ${branch}`;
+      const phone = document.getElementById('regPhone').value.trim();
+      const whatsapp = document.getElementById('regWhatsApp').value.trim() || phone;
+      const collegeId = document.getElementById('regCollegeId').value.trim().toUpperCase();
+      const rollNo = document.getElementById('regRollNo').value.trim().toUpperCase();
+
+      const candidateProfile = {
+        id: 'stu-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        fullName,
+        gender,
+        year,
+        program,
+        branch,
+        course,
+        phone,
+        whatsapp,
+        collegeId,
+        rollNo,
+        status: 'WAITING',
+        teamId: null,
+        joinedAt: Date.now()
+      };
+
+      // Check hackathon program/branch eligibility
+      if (!isStudentEligibleForHackathon(hack, candidateProfile)) {
+        showToast(
+          'Eligibility Restriction',
+          `This hackathon is restricted to "${hack.allowedBranch}". Your selected program is ${program}.`,
+          'warning'
+        );
+        return;
+      }
+
+      // Check if student already has an active registration in this hackathon
+      const existingActive = hack.participants.find(
+        (p) => p.collegeId.toUpperCase() === collegeId && (p.status === 'WAITING' || p.status === 'TEAM_MEMBER')
+      );
+      if (existingActive) {
+        showToast(
+          'Already Registered',
+          `PRN ${collegeId} is already active in "${hack.title}". Opening your status dashboard.`,
+          'warning'
+        );
+        closeModal('registerModal');
+        lookupByCollegeId(collegeId);
+        return;
+      }
+
+      // Add student to participants & append to the end of waitingQueue (strict chronological order)
+      hack.participants.push(candidateProfile);
+      hack.waitingQueue.push(candidateProfile.id);
+
+      // Run matching engine (checks FIFO vacancyQueue first, then forms new complete teams)
+      runMatchingEngine(hack);
+
+      // Persist student session & account profile in browser storage + cloud sync
+      const savedAccount = { fullName, gender, year, program, branch, course, phone, whatsapp, collegeId, rollNo };
+      state.currentUser = savedAccount;
+      state.lastCollegeId = collegeId;
+      const accIdx = state.studentAccounts.findIndex((a) => a.collegeId === collegeId);
+      if (accIdx >= 0) state.studentAccounts[accIdx] = savedAccount;
+      else state.studentAccounts.push(savedAccount);
+
+      state.recentCollegeIds = [collegeId, ...state.recentCollegeIds.filter((id) => id !== collegeId)].slice(0, 6);
+      saveState();
+
+      document.getElementById('studentRegisterForm').reset();
+      closeModal('registerModal');
+      renderHackathonsBoard();
+      showRegistrationReceipt(hack, candidateProfile);
+    }
+
+    function showRegistrationReceipt(hack, student) {
+      const receiptEl = document.getElementById('receiptContent');
+      const isMatched = student.status === 'TEAM_MEMBER';
+      const assignedTeam = isMatched ? hack.teams.find((t) => t.teamId === student.teamId) : null;
+      const waitPos = !isMatched ? hack.waitingQueue.indexOf(student.id) + 1 : 0;
+
+      receiptEl.innerHTML = `
+        <div class="text-center mb-4">
+          <span class="inline-block px-3 py-1 rounded-full text-xs font-mono font-bold ${
+            isMatched
+              ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+              : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+          }">
+            ${isMatched ? `MATCHED • TEAM #0${assignedTeam ? assignedTeam.teamNumber : ''}` : `YOUR WAITING POSITION: #${waitPos}`}
+          </span>
+          <h3 class="text-xl font-extrabold text-white mt-2">Registration Recorded</h3>
+          <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(hack.title)}</p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-950/85 border border-slate-800 space-y-2 text-xs mb-4">
+          <div class="flex justify-between"><span class="text-slate-400">Name:</span> <strong class="text-white">${escapeHtml(student.fullName)}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">College PRN:</span> <strong class="font-mono text-amber-300">${escapeHtml(student.collegeId)}</strong></div>
+          <div class="flex justify-between"><span class="text-slate-400">Program / Branch:</span> <span class="text-slate-200">${escapeHtml(student.year)} • ${escapeHtml(student.branch)}</span></div>
+          <div class="flex justify-between"><span class="text-slate-400">Phone / WhatsApp:</span> <span class="font-mono text-emerald-300">${escapeHtml(student.phone)} / ${escapeHtml(student.whatsapp)}</span></div>
+        </div>
+
+        ${isMatched ? `
+          <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-200 mb-4">
+            <strong>Team Confirmed!</strong> You have been placed in Team #0${assignedTeam ? assignedTeam.teamNumber : ''}. Open your dashboard to view teammate contact details.
+          </div>
+        ` : `
+          <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200 mb-4">
+            <strong>Your waiting position: #${waitPos}</strong>. Your position is private and saved on this browser. You can cancel anytime before team assignment.
+          </div>
+        `}
+
+        <div class="flex gap-3">
+          <button onclick="closeModal('receiptModal'); lookupByCollegeId('${escapeHtml(student.collegeId)}');" class="btn-3d flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-emerald-600 text-white font-bold text-xs">
+            Open My Status Dashboard →
+          </button>
+          <button onclick="closeModal('receiptModal')" class="py-2.5 px-4 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold">
+            Done
+          </button>
+        </div>
+      `;
+
+      openModal('receiptModal');
+    }
+
+    // =========================================================================
+    // 9. WAITING-LIST CANCELLATION & TEAM-LEAVE / VOTING HANDLERS
+    // =========================================================================
+    function cancelWaitingRegistration(hackId, participantId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      const student = hack.participants.find((p) => p.id === participantId);
+      if (!student || student.status !== 'WAITING') return;
+
+      openConfirmDialog(
+        'Cancel Waiting-List Registration?',
+        `Are you sure you want to leave the waiting list for "${hack.title}"? Your slot will be removed and remaining waiting students will move up in exact order.`,
+        'Yes, Cancel Waiting Spot',
+        () => {
+          const idx = hack.waitingQueue.indexOf(participantId);
+          if (idx !== -1) {
+            hack.waitingQueue.splice(idx, 1);
+          }
+          student.status = 'CANCELLED';
+          student.cancelledAt = Date.now();
+
+          // Re-run matching logic in case subsequent waiting students can now form a valid quota team
+          runMatchingEngine(hack);
+          saveState();
+          executeCollegeIdSearch(student.collegeId);
+          showToast('Waiting Registration Cancelled', 'You have left the waiting list. Remaining queue order was preserved.', 'info');
+        }
+      );
+    }
+
+    function requestLeaveFormedTeam(hackId, teamId, participantId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      const team = hack.teams.find((t) => t.teamId === teamId);
+      const student = hack.participants.find((p) => p.id === participantId);
+      if (!team || !student || student.status !== 'TEAM_MEMBER') return;
+
+      const timeUntilStartMs = Number(hack.startTimestamp) - Date.now();
+
+      if (timeUntilStartMs <= 0 || hack.status === 'STARTED') {
+        showToast('Hackathon Started', 'You cannot leave a team after the hackathon has already started.', 'danger');
+        return;
+      }
+
+      // RULE A: More than 1 day (> 24 hours) remaining -> Immediate leave without vote!
+      if (timeUntilStartMs > ONE_DAY_MS) {
+        openConfirmDialog(
+          'Leave Team Directly (> 24h Remaining)',
+          `More than 24 hours remain before "${hack.title}" starts. You can leave Team #0${team.teamNumber} immediately without a team vote. Your teammates will stay together and your vacancy will be offered to the waiting list.`,
+          'Leave Team Now',
+          () => {
+            executeApprovedMemberLeave(hack, team, participantId);
+            saveState();
+            executeCollegeIdSearch(student.collegeId);
+            showToast(
+              'Left Team & Vacancy Created',
+              `You left Team #0${team.teamNumber}. The vacancy was queued and filled from the waiting list if an eligible candidate was available.`,
+              'success'
+            );
+          }
+        );
+        return;
+      }
+
+      // RULE B: Within 1 day (<= 24 hours) -> Majority vote from remaining teammates required!
+      if (!Array.isArray(team.leaveRequests)) team.leaveRequests = [];
+      const existingReq = team.leaveRequests.find((r) => r.requesterId === participantId && r.status === 'PENDING');
+      if (existingReq) {
+        showToast('Vote Already Active', 'Your teammates are currently voting on your leave request.', 'info');
+        return;
+      }
+
+      const eligibleVoters = team.teamMembers.filter((pid) => pid !== participantId);
+      if (eligibleVoters.length === 0) {
+        executeApprovedMemberLeave(hack, team, participantId);
+        saveState();
+        executeCollegeIdSearch(student.collegeId);
+        return;
+      }
+
+      // 50% of remaining teammates voting YES (e.g., 3 out of 6 in a 7-member team) approves leave
+      const requiredYesVotes = Math.ceil(eligibleVoters.length / 2);
+
+      openConfirmDialog(
+        'Request Team Leave Vote (≤ 24h Remaining)',
+        `Because "${hack.title}" starts within 24 hours, leaving Team #0${team.teamNumber} requires at least 50% approval from your ${eligibleVoters.length} remaining teammates (${requiredYesVotes} YES vote${requiredYesVotes === 1 ? '' : 's'} required; you do not vote). Submit leave request?`,
+        'Request Team Vote',
+        () => {
+          team.leaveRequests.push({
+            requestId: 'lreq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            requesterId: participantId,
+            requesterName: student.fullName,
+            createdAt: Date.now(),
+            votes: {}, // { voterParticipantId: 'YES' | 'NO' }
+            status: 'PENDING'
+          });
+          saveState();
+          executeCollegeIdSearch(student.collegeId);
+          showToast(
+            'Leave Vote Started',
+            `Waiting for ${requiredYesVotes} YES vote(s) (50%) out of ${eligibleVoters.length} remaining teammates.`,
+            'warning'
+          );
+        }
+      );
+    }
+
+    function castTeamLeaveVote(hackId, teamId, requestId, voterParticipantId, voteChoice) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      const team = hack.teams.find((t) => t.teamId === teamId);
+      if (!team || !Array.isArray(team.leaveRequests)) return;
+
+      const req = team.leaveRequests.find((r) => r.requestId === requestId && r.status === 'PENDING');
+      if (!req) return;
+
+      // Requester CANNOT vote
+      if (voterParticipantId === req.requesterId) {
+        showToast('Not Allowed', 'The member requesting to leave cannot vote on their own request.', 'danger');
+        return;
+      }
+
+      // Voter must be a current member of the team
+      if (!team.teamMembers.includes(voterParticipantId)) return;
+
+      req.votes[voterParticipantId] = voteChoice; // 'YES' or 'NO'
+
+      const remainingVoters = team.teamMembers.filter((pid) => pid !== req.requesterId);
+      const totalVoters = remainingVoters.length;
+      // 50% approval threshold (e.g., 3 out of 6 remaining voters in a 7-member team)
+      const approvalRequired = Math.ceil(totalVoters / 2);
+
+      let yesCount = 0;
+      let noCount = 0;
+      remainingVoters.forEach((vid) => {
+        if (req.votes[vid] === 'YES') yesCount++;
+        else if (req.votes[vid] === 'NO') noCount++;
+      });
+
+      const maxPossibleYes = yesCount + (totalVoters - yesCount - noCount);
+
+      if (yesCount >= approvalRequired) {
+        // APPROVED! Member leaves, vacancy enters FIFO vacancyQueue, waiting list fills vacancy
+        req.status = 'APPROVED';
+        executeApprovedMemberLeave(hack, team, req.requesterId);
+        saveState();
+        const voterObj = hack.participants.find((p) => p.id === voterParticipantId);
+        if (voterObj) executeCollegeIdSearch(voterObj.collegeId);
+        showToast(
+          'Leave Request Approved',
+          `${yesCount}/${totalVoters} voted YES (50% threshold met). Teammate left and the vacancy was queued for the waiting list.`,
+          'success'
+        );
+        return;
+      }
+
+      if (maxPossibleYes < approvalRequired) {
+        // 50% approval impossible -> REJECTED
+        req.status = 'REJECTED';
+        saveState();
+        const voterObj = hack.participants.find((p) => p.id === voterParticipantId);
+        if (voterObj) executeCollegeIdSearch(voterObj.collegeId);
+        showToast(
+          'Leave Request Rejected',
+          `50% YES votes (${approvalRequired} needed) were not reached. Member remains in Team #0${team.teamNumber}.`,
+          'info'
+        );
+        return;
+      }
+
+      saveState();
+      const voterObj = hack.participants.find((p) => p.id === voterParticipantId);
+      if (voterObj) executeCollegeIdSearch(voterObj.collegeId);
+      showToast('Vote Recorded', `Recorded ${voteChoice} (${yesCount} YES, ${noCount} NO — ${approvalRequired} YES needed).`, 'info');
+    }
+
+    // =========================================================================
+    // 10. PERSONAL STATUS PORTAL (PRIVATE WAITING POSITION + CONFIRMED TEAM)
+    // =========================================================================
+    function lookupByCollegeId(collegeId) {
+      switchView('lookup');
+      const cleanId = collegeId.trim().toUpperCase();
+      state.lastCollegeId = cleanId;
+      saveState();
+      document.getElementById('lookupCollegeIdInput').value = cleanId;
+      executeCollegeIdSearch(cleanId);
+    }
+
+    function lookupCurrentUserStatus() {
+      const activePrn = getActiveLookupCollegeId();
+      if (activePrn) {
+        lookupByCollegeId(activePrn);
+      } else {
+        switchView('lookup');
+      }
+    }
+
+    function handleLookupSubmit(e) {
+      e.preventDefault();
+      const queryId = document.getElementById('lookupCollegeIdInput').value.trim().toUpperCase();
+      if (!queryId) return;
+      state.lastCollegeId = queryId;
+      saveState();
+      executeCollegeIdSearch(queryId);
+    }
+
+    function executeCollegeIdSearch(queryId) {
+      const resultsArea = document.getElementById('lookupResultsArea');
+      const matches = [];
+
+      state.hackathons.forEach((hack) => {
+        ensureHackathonStructures(hack);
+        checkAndApplyHackathonExpiration(hack);
+        // Find all registrations for this PRN (latest first)
+        const studentRecords = hack.participants
+          .filter((p) => p.collegeId.toUpperCase() === queryId)
+          .sort((a, b) => b.joinedAt - a.joinedAt);
+
+        studentRecords.forEach((record) => {
+          matches.push({ hack, record });
+        });
+      });
+
+      if (matches.length === 0) {
+        resultsArea.innerHTML = `
+          <div class="glass-surface rounded-3xl p-8 text-center border border-slate-700">
+            <h3 class="text-lg font-bold text-white">No Registration Found for PRN: <span class="font-mono text-amber-300">${escapeHtml(queryId)}</span></h3>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1 max-w-md mx-auto">
+              You are not currently registered in any hackathon under this PRN. Select an open hackathon to join the private waiting list.
+            </p>
+            <button onclick="switchView('events')" class="btn-3d mt-4 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold">
+              View Active Hackathons
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      resultsArea.innerHTML = matches.map(({ hack, record }) => {
+        // STATUS 1: TEAM_MEMBER -> Show confirmed team, teammate Name, Phone & WhatsApp ONLY (PRN/ID hidden from teammates)
+        if (record.status === 'TEAM_MEMBER') {
+          const team = hack.teams.find((t) => t.teamId === record.teamId);
+          if (!team) return '';
+
+          const members = team.teamMembers
+            .map((pid) => hack.participants.find((p) => p.id === pid))
+            .filter(Boolean);
+
+          const hasVacancy = members.length < Number(hack.teamSize);
+          const timeLeftMs = Number(hack.startTimestamp) - Date.now();
+          const isWithin24h = timeLeftMs <= ONE_DAY_MS && timeLeftMs > 0;
+          const pendingRequests = Array.isArray(team.leaveRequests)
+            ? team.leaveRequests.filter((r) => r.status === 'PENDING')
+            : [];
+
+          const myPendingLeave = pendingRequests.find((r) => r.requesterId === record.id);
+
+          const votingBannersHtml = pendingRequests.map((req) => {
+            const remainingVoters = team.teamMembers.filter((pid) => pid !== req.requesterId);
+            const totalVoters = remainingVoters.length;
+            const majorityRequired = Math.ceil(totalVoters / 2);
+            let yesCount = 0;
+            let noCount = 0;
+            remainingVoters.forEach((vid) => {
+              if (req.votes[vid] === 'YES') yesCount++;
+              else if (req.votes[vid] === 'NO') noCount++;
+            });
+
+            const isRequester = req.requesterId === record.id;
+            const myVote = req.votes[record.id];
+
+            return `
+              <div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-amber-300 uppercase font-mono">
+                    Team Leave Vote Active (≤ 24h Rule • 50% Approval)
+                  </span>
+                  <span class="text-xs font-mono text-white">
+                    YES: <strong class="text-emerald-400">${yesCount}</strong> / ${majorityRequired} needed (${totalVoters} eligible voters)
+                  </span>
+                </div>
+                <p class="text-xs text-slate-200">
+                  <strong>${escapeHtml(req.requesterName)}</strong> requested to leave Team #0${team.teamNumber}.
+                  ${isRequester ? 'You cannot vote on your own request.' : 'At least 50% YES votes are required to approve leaving and open a waiting-list vacancy.'}
+                </p>
+                ${!isRequester ? `
+                  <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <button type="button" onclick="castTeamLeaveVote('${hack.id}', '${team.teamId}', '${req.requestId}', '${record.id}', 'YES')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                      myVote === 'YES'
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-emerald-600/25 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40'
+                    }">
+                      ${myVote === 'YES' ? '✓ Voted YES' : 'Vote YES (Approve Leave)'}
+                    </button>
+                    <button type="button" onclick="castTeamLeaveVote('${hack.id}', '${team.teamId}', '${req.requestId}', '${record.id}', 'NO')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${
+                      myVote === 'NO'
+                        ? 'bg-rose-500 text-white'
+                        : 'bg-rose-600/25 hover:bg-rose-600/40 text-rose-300 border border-rose-500/40'
+                    }">
+                      ${myVote === 'NO' ? '✓ Voted NO' : 'Vote NO (Keep Member)'}
+                    </button>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div onmousemove="handleCardTilt(event, this)" onmouseleave="resetCardTilt(this)" class="card-3d glass-panel rounded-3xl p-6 sm:p-8 border border-emerald-500/45 shadow-xl space-y-5">
+              <div class="card-3d-inner flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      TEAM #0${team.teamNumber} • ${hasVacancy ? 'OPEN VACANCY (WAITING LIST FILLING)' : 'CONFIRMED SQUAD'}
+                    </span>
+                    <span class="text-xs font-mono text-slate-400">${escapeHtml(formatTimeRemaining(hack.startTimestamp))}</span>
+                  </div>
+                  <h3 class="text-xl font-extrabold text-white mt-2">${escapeHtml(hack.title)}</h3>
+                  <p class="text-xs text-slate-400">${escapeHtml(formatHackathonDate(hack.startTimestamp))} • ${escapeHtml(hack.venue || 'DYPU Ambi')}</p>
+                </div>
+
+                <div class="flex flex-col items-end gap-2">
+                  <div class="text-right">
+                    <div class="text-xs text-slate-400">Team Strength</div>
+                    <div class="text-base font-extrabold text-emerald-300">${members.length} / ${hack.teamSize} Members</div>
+                  </div>
+                  ${hack.status !== 'STARTED' && timeLeftMs > 0 ? `
+                    <button type="button" onclick="requestLeaveFormedTeam('${hack.id}', '${team.teamId}', '${record.id}')" ${myPendingLeave ? 'disabled' : ''} class="px-3.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                      myPendingLeave
+                        ? 'bg-slate-800 text-slate-400 border-slate-700 cursor-not-allowed'
+                        : 'bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border-rose-500/40'
+                    }">
+                      ${myPendingLeave ? 'Leave Vote Pending...' : isWithin24h ? 'Request Leave Vote (≤ 24h)' : 'Leave Team (> 24h Direct)'}
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              ${votingBannersHtml}
+
+              <div class="card-3d-inner space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                  Teammate Contact Directory (Name, Phone &amp; WhatsApp Only)
+                </h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  ${members.map((m, idx) => {
+                    const isSelf = m.id === record.id;
+                    const waNumber = String(m.whatsapp || m.phone || '').trim();
+                    const phoneNumber = String(m.phone || '').trim();
+                    const waDigits = waNumber.replace(/\D/g, '');
+                    const waMsg = encodeURIComponent(`Hi ${m.fullName}! We are matched in Team #0${team.teamNumber} for "${hack.title}" at DYPU Ambi via HackMatch.`);
+                    const waUrl = waDigits ? `https://wa.me/${waDigits.length === 10 ? '91' + waDigits : waDigits}?text=${waMsg}` : '#';
+
+                    return `
+                      <div class="rounded-2xl bg-slate-950/90 border ${isSelf ? 'border-blue-500/50' : 'border-slate-800'} p-4 space-y-2 shadow-lg">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-bold text-sm text-white">${escapeHtml(m.fullName)} ${isSelf ? '<span class="text-[10px] font-mono text-blue-400">(You)</span>' : ''}</span>
+                          <span class="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">Member #0${idx + 1}</span>
+                        </div>
+                        <div class="pt-2 border-t border-slate-800/80 space-y-1.5 text-xs font-mono">
+                          <div class="flex items-center justify-between">
+                            <span class="text-slate-400">Phone Number:</span>
+                            <a href="tel:${escapeHtml(phoneNumber)}" class="text-slate-200 hover:text-white underline">${escapeHtml(phoneNumber)}</a>
+                          </div>
+                          <div class="flex items-center justify-between">
+                            <span class="text-slate-400">WhatsApp Number:</span>
+                            <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600/25 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-semibold transition">
+                              ${escapeHtml(waNumber)} ↗
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // STATUS 2: WAITING -> Show ONLY their own private waiting position (#N) + Cancel button (NEVER show other waiting students!)
+        if (record.status === 'WAITING') {
+          const myPosition = hack.waitingQueue.indexOf(record.id) + 1;
+          return `
+            <div class="glass-surface rounded-3xl p-6 sm:p-7 border border-amber-500/45 shadow-xl space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                    STATUS: WAITING • YOUR WAITING POSITION: #${myPosition}
+                  </span>
+                  <h3 class="text-xl font-extrabold text-white mt-2">${escapeHtml(hack.title)}</h3>
+                  <p class="text-xs text-slate-400 mt-0.5">${escapeHtml(formatHackathonDate(hack.startTimestamp))} • ${escapeHtml(formatTimeRemaining(hack.startTimestamp))}</p>
+                </div>
+
+                <button type="button" onclick="cancelWaitingRegistration('${hack.id}', '${record.id}')" class="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/40 text-xs font-bold transition">
+                  Cancel Waiting Registration
+                </button>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-950/85 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="flex justify-between sm:block">
+                  <span class="text-slate-400 block">Your Waiting Position</span>
+                  <strong class="font-mono text-2xl text-amber-300">#${myPosition}</strong>
+                </div>
+                <div class="flex justify-between sm:block">
+                  <span class="text-slate-400 block">Your Registered Details</span>
+                  <strong class="text-white">${escapeHtml(record.fullName)} (${escapeHtml(record.collegeId)})</strong>
+                  <span class="block text-slate-400 mt-0.5">${escapeHtml(record.year)} • ${escapeHtml(record.branch || record.course)}</span>
+                </div>
+              </div>
+
+              <p class="text-xs text-slate-400 leading-relaxed">
+                <strong class="text-slate-200">Private Queue Guarantee:</strong> Other waiting students' names, roles, and contacts are strictly private. When a team vacancy opens or a full eligible squad forms in chronological order, your status will automatically update to <strong class="text-emerald-400">Matched Team Member</strong>.
+              </p>
+            </div>
+          `;
+        }
+
+        // STATUS 3: EXPIRED (Hackathon started while waiting)
+        if (record.status === 'EXPIRED') {
+          return `
+            <div class="glass-surface rounded-3xl p-6 sm:p-7 border border-rose-500/45 shadow-xl">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="px-3 py-1 rounded-full text-xs font-mono font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                  HACKATHON CLOSED / WAITING EXPIRED
+                </span>
+                <span class="font-mono text-xs text-slate-400">PRN: ${escapeHtml(record.collegeId)}</span>
+              </div>
+              <h3 class="text-xl font-extrabold text-white">${escapeHtml(hack.title)}</h3>
+              <p class="text-xs sm:text-sm text-rose-200/90 mt-2">
+                This hackathon has started while you were still in the waiting list. Your waiting registration has expired and can no longer be assigned to a team.
+              </p>
+            </div>
+          `;
+        }
+
+        // STATUS 4: CANCELLED or LEFT_TEAM
+        return `
+          <div class="glass-surface rounded-3xl p-6 border border-slate-700/80">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-slate-800 text-slate-300 border border-slate-700">
+                ${record.status === 'LEFT_TEAM' ? 'LEFT TEAM' : 'CANCELLED REGISTRATION'}
+              </span>
+              <span class="font-mono text-xs text-slate-400">PRN: ${escapeHtml(record.collegeId)}</span>
+            </div>
+            <h3 class="text-lg font-bold text-white mt-1">${escapeHtml(hack.title)}</h3>
+            <p class="text-xs text-slate-400 mt-1">
+              ${record.status === 'LEFT_TEAM'
+                ? 'You left your formed team and your slot was released to the waiting list.'
+                : 'You cancelled your waiting-list registration for this hackathon.'}
+            </p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 11. ORGANIZER DASHBOARD (PRIVATE QUEUE + VACANCY QUEUE + TEAM INSPECTION)
+    // =========================================================================
+    function renderAdminPanel() {
+      const container = document.getElementById('adminHackathonsList');
+
+      if (!Array.isArray(state.hackathons) || state.hackathons.length === 0) {
+        container.innerHTML = `<div class="glass-surface rounded-2xl p-8 text-center text-slate-400 text-sm">No hackathons created yet. Use the form above to publish a DYPU Ambi hackathon.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.hackathons.map((hack) => {
+        ensureHackathonStructures(hack);
+        const formedTeamsCount = hack.teams.length;
+        const openVacancies = hack.vacancyQueue;
+
+        const vacancyBadgeHtml = openVacancies.length > 0
+          ? `<div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs text-amber-200">
+               <strong>Active FIFO Vacancy Queue (${openVacancies.length}):</strong>
+               ${openVacancies.map((v, i) => {
+                 const t = hack.teams.find((tm) => tm.teamId === v.teamId);
+                 return `<span class="inline-block ml-2 px-2 py-0.5 rounded bg-slate-900 font-mono text-amber-300">#${i + 1}: Team #0${t ? t.teamNumber : '?'}</span>`;
+               }).join('')}
+             </div>`
+          : '';
+
+        const activeLeaveRequests = [];
+        hack.teams.forEach((tm) => {
+          if (Array.isArray(tm.leaveRequests)) {
+            tm.leaveRequests.forEach((req) => {
+              if (req.status === 'PENDING') {
+                const remainingVoters = tm.teamMembers.filter((pid) => pid !== req.requesterId);
+                const yesCount = remainingVoters.filter((vid) => req.votes[vid] === 'YES').length;
+                const needed = Math.ceil(remainingVoters.length / 2);
+                activeLeaveRequests.push({
+                  teamNumber: tm.teamNumber,
+                  requesterId: req.requesterId,
+                  requesterName: req.requesterName,
+                  yesCount,
+                  needed,
+                  totalVoters: remainingVoters.length
+                });
+              }
+            });
+          }
+        });
+
+        const pendingLeaveBannerHtml = activeLeaveRequests.length > 0
+          ? `<div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/35 text-xs text-rose-200">
+               <strong>Pending Team Leave Requests (${activeLeaveRequests.length}):</strong>
+               ${activeLeaveRequests.map((lr) =>
+                 `<span class="inline-block ml-2 px-2 py-0.5 rounded bg-slate-900 font-mono text-amber-300">${escapeHtml(lr.requesterName)} (Team #0${lr.teamNumber} • ${lr.yesCount}/${lr.needed} YES)</span>`
+               ).join('')}
+             </div>`
+          : '';
+
+        const rosterRowsHtml = hack.participants.length === 0
+          ? `<tr><td colspan="7" class="py-4 text-center text-xs text-slate-500">No students registered yet.</td></tr>`
+          : hack.participants.map((stu) => {
+              let statusBadge = `<span class="text-slate-400">${escapeHtml(stu.status)}</span>`;
+              if (stu.status === 'WAITING') {
+                const pos = hack.waitingQueue.indexOf(stu.id) + 1;
+                statusBadge = `<span class="text-amber-300 font-bold">WAITING #${pos}</span>`;
+              } else if (stu.status === 'TEAM_MEMBER') {
+                const t = hack.teams.find((tm) => tm.teamId === stu.teamId);
+                const pendingReq = t && Array.isArray(t.leaveRequests)
+                  ? t.leaveRequests.find((r) => r.requesterId === stu.id && r.status === 'PENDING')
+                  : null;
+                if (pendingReq) {
+                  const remainingVoters = t.teamMembers.filter((pid) => pid !== stu.id);
+                  const yesCount = remainingVoters.filter((vid) => pendingReq.votes[vid] === 'YES').length;
+                  const needed = Math.ceil(remainingVoters.length / 2);
+                  statusBadge = `<span class="text-emerald-400 font-bold">TEAM #0${t.teamNumber}</span> <span class="inline-block mt-0.5 px-2 py-0.5 rounded bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-bold">WANTS TO LEAVE (${yesCount}/${needed} YES)</span>`;
+                } else {
+                  statusBadge = `<span class="text-emerald-400 font-bold">TEAM #0${t ? t.teamNumber : '?'} (MEMBER)</span>`;
+                }
+              } else if (stu.status === 'EXPIRED') {
+                statusBadge = `<span class="text-rose-400 font-bold">EXPIRED (STARTED)</span>`;
+              } else if (stu.status === 'CANCELLED') {
+                statusBadge = `<span class="text-slate-400">CANCELLED</span>`;
+              } else if (stu.status === 'LEFT_TEAM') {
+                statusBadge = `<span class="text-rose-300">LEFT TEAM</span>`;
+              }
+
+              return `
+                <tr class="border-b border-slate-800/70 text-xs hover:bg-slate-900/40">
+                  <td class="py-2.5 pr-3 font-semibold text-white">${escapeHtml(stu.fullName)}</td>
+                  <td class="py-2.5 px-3 font-mono text-amber-300">${escapeHtml(stu.collegeId)}${stu.rollNo ? ` / ${escapeHtml(stu.rollNo)}` : ''}</td>
+                  <td class="py-2.5 px-3 text-slate-300">${escapeHtml(stu.gender)} • ${escapeHtml(stu.year)}</td>
+                  <td class="py-2.5 px-3 text-slate-300">${escapeHtml(stu.branch || stu.course)}</td>
+                  <td class="py-2.5 px-3 font-mono text-slate-300">${escapeHtml(stu.phone)} / ${escapeHtml(stu.whatsapp)}</td>
+                  <td class="py-2.5 px-3 font-mono">${statusBadge}</td>
+                  <td class="py-2.5 pl-3 text-right">
+                    <button type="button" onclick="removeStudentAdmin('${hack.id}', '${stu.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-[11px] font-semibold">
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+        return `
+          <div class="glass-surface rounded-3xl p-6 border border-slate-800 space-y-4">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                    hack.status === 'STARTED' ? 'bg-rose-500/20 text-rose-300' : 'bg-emerald-500/20 text-emerald-300'
+                  }">
+                    ${hack.status === 'STARTED' ? 'STARTED (WAITING EXPIRED)' : 'OPEN FOR REGISTRATION'}
+                  </span>
+                  <span class="text-xs font-mono text-amber-300">
+                    Team Size: ${hack.teamSize} • Min Females: ${hack.minGirls} • Teams: ${formedTeamsCount} • Waiting: ${hack.waitingQueue.length}
+                  </span>
+                </div>
+                <h4 class="text-lg font-extrabold text-white">${escapeHtml(hack.title)}</h4>
+                <p class="text-xs text-slate-400">${escapeHtml(hack.tagline)} • ${escapeHtml(formatHackathonDate(hack.startTimestamp))} (${escapeHtml(formatTimeRemaining(hack.startTimestamp))})</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="adminSimulateStudent('${hack.id}', 'Male')" class="px-3 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 border border-blue-500/40 text-xs font-bold">
+                  + Test Male
+                </button>
+                <button type="button" onclick="adminSimulateStudent('${hack.id}', 'Female')" class="px-3 py-2 rounded-xl bg-pink-600/20 hover:bg-pink-600/35 text-pink-300 border border-pink-500/40 text-xs font-bold">
+                  + Test Female
+                </button>
+                <button type="button" onclick="toggleHackathonStarted('${hack.id}')" class="px-3 py-2 rounded-xl ${
+                  hack.status === 'STARTED'
+                    ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40'
+                    : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                } text-xs font-bold">
+                  ${hack.status === 'STARTED' ? 'Re-Open Registration' : 'Start Hackathon (Expire WL)'}
+                </button>
+                <button type="button" onclick="openEditHackathonModal('${hack.id}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold">
+                  Edit
+                </button>
+                <button type="button" onclick="copyWhatsAppInvite('${hack.id}')" class="px-3 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/35 text-xs font-semibold">
+                  Copy Invite
+                </button>
+                <button type="button" onclick="exportHackathonCSV('${hack.id}')" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">
+                  Export CSV
+                </button>
+                <button type="button" onclick="deleteHackathonAdmin('${hack.id}')" class="px-3 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 text-rose-300 border border-rose-500/35 text-xs font-semibold">
+                  Delete
+                </button>
+              </div>
+            </div>
+
+            ${vacancyBadgeHtml}
+            ${pendingLeaveBannerHtml}
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400">
+                    <th class="py-2 pr-3">Student Name</th>
+                    <th class="py-2 px-3">PRN / ID</th>
+                    <th class="py-2 px-3">Gender &amp; Year</th>
+                    <th class="py-2 px-3">Specialization</th>
+                    <th class="py-2 px-3">Phone / WhatsApp</th>
+                    <th class="py-2 px-3">Queue / Team Status</th>
+                    <th class="py-2 pl-3 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rosterRowsHtml}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function handleAdminCreateHackathon(e) {
+      e.preventDefault();
+      const title = document.getElementById('adminHackTitle').value.trim();
+      const tagline = document.getElementById('adminHackTagline').value.trim();
+      const teamSize = Math.max(2, Math.min(8, Number(document.getElementById('adminHackSize').value)));
+      const minGirls = Math.max(0, Math.min(teamSize, Number(document.getElementById('adminHackGirls').value)));
+      const status = document.getElementById('adminHackStatus').value;
+      const startIso = document.getElementById('adminHackStartIso').value;
+      const startTimestamp = startIso ? new Date(startIso).getTime() : Date.now() + 72 * 60 * 60 * 1000;
+      const venue = document.getElementById('adminHackVenue').value.trim();
+      const allowedBranch = document.getElementById('adminHackAllowedBranch').value;
+      const eligibility = document.getElementById('adminHackEligibility').value.trim();
+
+      state.hackathons.unshift({
+        id: 'dypu-' + Date.now(),
+        title,
+        tagline,
+        teamSize,
+        minGirls,
+        startTimestamp,
+        venue,
+        allowedBranch,
+        eligibility,
+        status,
+        participants: [],
+        waitingQueue: [],
+        teams: [],
+        vacancyQueue: []
+      });
+
+      saveState();
+      document.getElementById('adminHackTitle').value = '';
+      renderAdminPanel();
+      showToast('Hackathon Published', `"${title}" is now live for DYPU Ambi students.`, 'success');
+    }
+
+    function openEditHackathonModal(hackId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      document.getElementById('editHackId').value = hack.id;
+      document.getElementById('editHackTitle').value = hack.title;
+      document.getElementById('editHackTagline').value = hack.tagline;
+      document.getElementById('editHackSize').value = hack.teamSize;
+      document.getElementById('editHackGirls').value = hack.minGirls;
+      const dt = new Date(Number(hack.startTimestamp));
+      const localIso = new Date(dt.getTime() - dt.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      document.getElementById('editHackStartIso').value = localIso;
+      document.getElementById('editHackVenue').value = hack.venue || '';
+      document.getElementById('editHackAllowedBranch').value = hack.allowedBranch || 'ALL';
+      document.getElementById('editHackEligibility').value = hack.eligibility || '';
+      openModal('editHackathonModal');
+    }
+
+    function handleSaveEditHackathon(e) {
+      e.preventDefault();
+      const id = document.getElementById('editHackId').value;
+      const hack = state.hackathons.find((h) => h.id === id);
+      if (!hack) return;
+
+      hack.title = document.getElementById('editHackTitle').value.trim();
+      hack.tagline = document.getElementById('editHackTagline').value.trim();
+      hack.teamSize = Math.max(2, Math.min(8, Number(document.getElementById('editHackSize').value)));
+      hack.minGirls = Math.max(0, Math.min(hack.teamSize, Number(document.getElementById('editHackGirls').value)));
+      const startIso = document.getElementById('editHackStartIso').value;
+      if (startIso) hack.startTimestamp = new Date(startIso).getTime();
+      hack.venue = document.getElementById('editHackVenue').value.trim();
+      hack.allowedBranch = document.getElementById('editHackAllowedBranch').value;
+      hack.eligibility = document.getElementById('editHackEligibility').value.trim();
+
+      runMatchingEngine(hack);
+      saveState();
+      closeModal('editHackathonModal');
+      renderAdminPanel();
+      showToast('Hackathon Updated', 'Settings updated and queue evaluated.', 'success');
+    }
+
+    function toggleHackathonStarted(hackId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      if (hack.status === 'STARTED') {
+        hack.status = 'OPEN';
+        if (Number(hack.startTimestamp) <= Date.now()) {
+          hack.startTimestamp = Date.now() + 72 * 60 * 60 * 1000;
+        }
+        runMatchingEngine(hack);
+      } else {
+        hack.status = 'STARTED';
+        hack.startTimestamp = Date.now();
+        checkAndApplyHackathonExpiration(hack);
+      }
+
+      saveState();
+      renderAdminPanel();
+      showToast(
+        hack.status === 'STARTED' ? 'Hackathon Started — Waiting List Closed' : 'Hackathon Re-Opened',
+        hack.status === 'STARTED'
+          ? 'All remaining waiting entries are now marked EXPIRED and cannot be matched.'
+          : 'Students can register again.',
+        hack.status === 'STARTED' ? 'warning' : 'success'
+      );
+    }
+
+    function deleteHackathonAdmin(hackId) {
+      state.hackathons = state.hackathons.filter((h) => h.id !== hackId);
+      saveState();
+      renderAdminPanel();
+      showToast('Hackathon Deleted', 'Removed from HackMatch.', 'info');
+    }
+
+    function removeStudentAdmin(hackId, studentId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      const stu = hack.participants.find((p) => p.id === studentId);
+      if (stu && stu.status === 'TEAM_MEMBER') {
+        const team = hack.teams.find((t) => t.teamId === stu.teamId);
+        if (team) {
+          executeApprovedMemberLeave(hack, team, studentId);
+        }
+      }
+
+      hack.waitingQueue = hack.waitingQueue.filter((pid) => pid !== studentId);
+      hack.participants = hack.participants.filter((p) => p.id !== studentId);
+      runMatchingEngine(hack);
+      saveState();
+      renderAdminPanel();
+      showToast('Participant Removed', 'Queue and vacancies updated cleanly.', 'info');
+    }
+
+    function adminSimulateStudent(hackId, gender) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack || hack.status === 'STARTED') return;
+      ensureHackathonStructures(hack);
+
+      const maleNames = ['Yashraj Patil', 'Kunal Deshpande', 'Harshvardhan Kale', 'Tushar Gawande', 'Soham Joshi', 'Nikhil Shinde'];
+      const femaleNames = ['Shruti Kulkarni', 'Priyanka Pawar', 'Vaishnavi Jadhav', 'Neha Deshmukh', 'Kavya Nair', 'Sakshi More'];
+      const years = ['1st Year', '2nd Year', '3rd Year', '4th Year'];
+      const branches = PROGRAM_SPECIALIZATIONS['B.Tech CSE'];
+
+      const fullName = (gender === 'Female' ? femaleNames : maleNames)[Math.floor(Math.random() * 6)];
+      const year = years[Math.floor(Math.random() * years.length)];
+      const branch = branches[Math.floor(Math.random() * branches.length)];
+      const phone = '98' + Math.floor(10000000 + Math.random() * 89999999);
+      const collegeId = 'PRN' + Math.floor(100000 + Math.random() * 899999);
+
+      const demoStu = {
+        id: 'demo-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+        fullName,
+        gender,
+        year,
+        program: 'B.Tech CSE',
+        branch,
+        course: `B.Tech CSE — ${branch}`,
+        phone,
+        whatsapp: phone,
+        collegeId,
+        rollNo: '',
+        status: 'WAITING',
+        teamId: null,
+        joinedAt: Date.now()
+      };
+
+      hack.participants.push(demoStu);
+      hack.waitingQueue.push(demoStu.id);
+      runMatchingEngine(hack);
+
+      saveState();
+      renderAdminPanel();
+      showToast('Test Student Added', `${fullName} (${gender} • ${collegeId}) entered the queue.`, 'info');
+    }
+
+    function copyWhatsAppInvite(hackId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      const url = window.location.href.split('#')[0];
+      const text =
+        `*${hack.title}*\n` +
+        `D.Y. Patil University — Ambi Campus\n` +
+        `${formatHackathonDate(hack.startTimestamp)}\n` +
+        `Team Size: ${hack.teamSize} Members (Min ${hack.minGirls} Female Quota)\n\n` +
+        `Joining solo? Register on *HackMatch* to enter our fair FIFO waiting queue and get matched into a confirmed squad:\n` +
+        `${url}`;
+
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      temp.remove();
+
+      showToast('WhatsApp Invite Copied', 'Ready to paste into your DYPU Ambi WhatsApp group.', 'success');
+    }
+
+    function exportHackathonCSV(hackId) {
+      const hack = state.hackathons.find((h) => h.id === hackId);
+      if (!hack) return;
+      ensureHackathonStructures(hack);
+
+      const rows = [['Status / Team', 'Full Name', 'College PRN', 'ID Roll No', 'Gender', 'Year', 'Program', 'Specialization', 'Phone', 'WhatsApp']];
+      hack.participants.forEach((p) => {
+        let statusLabel = p.status;
+        if (p.status === 'WAITING') {
+          statusLabel = `WAITING #${hack.waitingQueue.indexOf(p.id) + 1}`;
+        } else if (p.status === 'TEAM_MEMBER') {
+          const t = hack.teams.find((tm) => tm.teamId === p.teamId);
+          statusLabel = `TEAM #0${t ? t.teamNumber : '?'}`;
+        }
+        rows.push([statusLabel, p.fullName, p.collegeId, p.rollNo || '', p.gender, p.year, p.program || '', p.branch || p.course, p.phone, p.whatsapp]);
+      });
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `${hack.title.replace(/\s+/g, '_')}_HackMatch_Roster.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      showToast('CSV Exported', 'Roster downloaded successfully.', 'success');
+    }
+
+    // =========================================================================
+    // 12. 3D CARD TILT, MODALS & THREE.JS NIGHT SCENE
+    // =========================================================================
+    function handleCardTilt(e, card) {
+      const rect = card.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const rotateX = ((y - rect.height / 2) / (rect.height / 2)) * -2.2;
+      const rotateY = ((x - rect.width / 2) / (rect.width / 2)) * 2.2;
+      card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-3px)`;
+    }
+
+    function resetCardTilt(card) {
+      card.style.transform = 'rotateX(0deg) rotateY(0deg) translateY(0px)';
+    }
+
+    // Bind interactive handlers to window immediately so early hover/click events never throw ReferenceError
+    window.handleCardTilt = handleCardTilt;
+    window.resetCardTilt = resetCardTilt;
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function scrollToEvents() {
+      document.getElementById('view-events').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function updateHeaderBadges() {
+      const desktopBadge = document.getElementById('recentLookupBadge');
+      const mobileBadge = document.getElementById('mobileLookupCount');
+      const activeCid = getActiveLookupCollegeId();
+
+      // Count confirmed teams for the active/last PRN (show badge ONLY when a confirmed team exists)
+      let confirmedTeamsForUser = 0;
+      if (activeCid) {
+        state.hackathons.forEach((hack) => {
+          ensureHackathonStructures(hack);
+          const hasConfirmedTeam = hack.participants.some(
+            (p) => p.collegeId.toUpperCase() === activeCid && p.status === 'TEAM_MEMBER'
+          );
+          if (hasConfirmedTeam) confirmedTeamsForUser++;
+        });
+      }
+
+      if (confirmedTeamsForUser > 0) {
+        desktopBadge.textContent = confirmedTeamsForUser;
+        desktopBadge.classList.remove('hidden');
+        mobileBadge.textContent = `(${confirmedTeamsForUser})`;
+        mobileBadge.classList.remove('hidden');
+      } else {
+        desktopBadge.textContent = '';
+        desktopBadge.classList.add('hidden');
+        mobileBadge.textContent = '';
+        mobileBadge.classList.add('hidden');
+      }
+
+      const authLabel = document.getElementById('headerAuthLabel');
+      const mobileAuthBtn = document.getElementById('mobileAuthBtn');
+      if (state.currentUser) {
+        authLabel.textContent = `${state.currentUser.fullName.split(' ')[0]} (${state.currentUser.collegeId})`;
+        if (mobileAuthBtn) mobileAuthBtn.textContent = state.currentUser.collegeId;
+      } else {
+        authLabel.textContent = 'Sign Up / Login';
+        if (mobileAuthBtn) mobileAuthBtn.textContent = 'Account';
+      }
+    }
+
+    function init3DBackgroundScene() {
+      const canvas = document.getElementById('bg3dCanvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 30;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      const clusterGroup = new THREE.Group();
+      scene.add(clusterGroup);
+
+      // Central Wireframe Icosahedron Core
+      const coreGeo = new THREE.IcosahedronGeometry(7.5, 1);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0x3b82f6,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.16
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      clusterGroup.add(coreMesh);
+
+      // Orbiting Torus Squad Rings
+      const ring1Geo = new THREE.TorusGeometry(13.5, 0.08, 12, 80);
+      const ring1Mat = new THREE.MeshBasicMaterial({ color: 0x10b981, transparent: true, opacity: 0.24 });
+      const ring1 = new THREE.Mesh(ring1Geo, ring1Mat);
+      ring1.rotation.x = Math.PI / 3;
+      clusterGroup.add(ring1);
+
+      const ring2Geo = new THREE.TorusGeometry(17.5, 0.06, 12, 96);
+      const ring2Mat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.16 });
+      const ring2 = new THREE.Mesh(ring2Geo, ring2Mat);
+      ring2.rotation.y = Math.PI / 4;
+      clusterGroup.add(ring2);
+
+      // Floating 3D Polyhedra Nodes
+      const nodes = [];
+      const nodeGeo = new THREE.OctahedronGeometry(0.45, 0);
+      const palette = [0x3b82f6, 0x10b981, 0xf59e0b];
+
+      for (let i = 0; i < 24; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: palette[i % palette.length],
+          wireframe: i % 2 === 0,
+          transparent: true,
+          opacity: 0.35
+        });
+        const mesh = new THREE.Mesh(nodeGeo, mat);
+        const angle = (i / 24) * Math.PI * 2;
+        const radius = 11 + (i % 5) * 3.2;
+        mesh.position.set(
+          Math.cos(angle) * radius,
+          ((i % 7) - 3) * 3.4,
+          Math.sin(angle) * radius
+        );
+        mesh.userData = {
+          speedX: 0.005 + (i % 4) * 0.002,
+          speedY: 0.006 + (i % 3) * 0.002,
+          floatOffset: i * 0.6
+        };
+        clusterGroup.add(mesh);
+        nodes.push(mesh);
+      }
+
+      let targetX = 0;
+      let targetY = 0;
+      let spinBoost = 0.0014;
+      let isPointerDown = false;
+      let lastPointerX = 0;
+
+      window.addEventListener('mousedown', (e) => {
+        isPointerDown = true;
+        lastPointerX = e.clientX;
+      });
+      window.addEventListener('mouseup', () => {
+        isPointerDown = false;
+      });
+      window.addEventListener('mousemove', (e) => {
+        targetX = (e.clientX / window.innerWidth - 0.5) * 5.2;
+        targetY = -(e.clientY / window.innerHeight - 0.5) * 5.2;
+        if (isPointerDown) {
+          const dx = e.clientX - lastPointerX;
+          lastPointerX = e.clientX;
+          spinBoost = Math.max(-0.03, Math.min(0.03, spinBoost + dx * 0.0004));
+        }
+      });
+      window.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.touches && e.touches[0]) {
+            targetX = (e.touches[0].clientX / window.innerWidth - 0.5) * 5.2;
+            targetY = -(e.touches[0].clientY / window.innerHeight - 0.5) * 5.2;
+          }
+        },
+        { passive: true }
+      );
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      let clock = 0;
+      function animate() {
+        requestAnimationFrame(animate);
+        clock += 0.012;
+
+        coreMesh.rotation.y += 0.0035;
+        coreMesh.rotation.x += 0.0018;
+        ring1.rotation.z += 0.0028;
+        ring2.rotation.z -= 0.0022;
+
+        nodes.forEach((n) => {
+          n.rotation.x += n.userData.speedX;
+          n.rotation.y += n.userData.speedY;
+          n.position.y += Math.sin(clock + n.userData.floatOffset) * 0.009;
+        });
+
+        spinBoost += (0.0014 - spinBoost) * 0.03;
+        clusterGroup.rotation.y += spinBoost;
+        camera.position.x += (targetX - camera.position.x) * 0.045;
+        camera.position.y += (targetY - camera.position.y) * 0.045;
+        camera.lookAt(scene.position);
+
+        renderer.render(scene, camera);
+      }
+
+      animate();
+    }
+
+    // Boot Application on Window Load
+    window.addEventListener('load', () => {
+      updateSpecializationDropdown('authProgram', 'authBranch');
+      updateSpecializationDropdown('regProgram', 'regBranch');
+      init3DBackgroundScene();
+      initCloudDatabase();
+    });
+
+    // Expose functions called from inline HTML event handlers
+    Object.assign(window, {
+      switchView,
+      openAuthModal,
+      switchAuthTab,
+      toggleAuthSameAsPhone,
+      syncAuthWhatsAppIfChecked,
+      handleStudentSignupSubmit,
+      handleStudentLoginSubmit,
+      logoutStudentAccount,
+      updateSpecializationDropdown,
+      setFilter,
+      openRegisterModal,
+      toggleSameAsPhone,
+      syncWhatsAppIfChecked,
+      handleStudentRegisterSubmit,
+      cancelWaitingRegistration,
+      requestLeaveFormedTeam,
+      castTeamLeaveVote,
+      lookupByCollegeId,
+      lookupCurrentUserStatus,
+      handleLookupSubmit,
+      handleAdminNavClick,
+      handleAdminPinSubmit,
+      handleAdminNameSubmit,
+      lockFounderAdmin,
+      handleAdminCreateHackathon,
+      openEditHackathonModal,
+      handleSaveEditHackathon,
+      toggleHackathonStarted,
+      deleteHackathonAdmin,
+      removeStudentAdmin,
+      adminSimulateStudent,
+      copyWhatsAppInvite,
+      exportHackathonCSV,
+      handleCardTilt,
+      resetCardTilt,
+      openModal,
+      closeModal,
+      scrollToEvents
+    });
+  </script>
+</body>
+</html>
